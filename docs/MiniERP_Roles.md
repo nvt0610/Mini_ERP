@@ -104,5 +104,6 @@ User nhiều role nhận 1 notification, không nhận trùng.
 - `JwtAuthGuard` global, `@Public()` cho login/refresh/health.
 - `@Roles('PURCHASE', 'STOCK')` = cho qua nếu user có **ít nhất 1** role trong danh sách; có `ADMIN` luôn qua.
 - Payment Entry dùng chung 1 controller → service kiểm tra thêm: `Pay` cần PURCHASE, `Receive` cần SALES.
+- Close/Reopen PO dùng quyền của PO (PURCHASE), Close/Reopen SO dùng quyền của SO (SALES).
 - Submit/Cancel dùng cùng quyền với tạo (không tách quyền Submit như Role Permission của ERPNext, không Amend, không workflow duyệt).
 - Thiếu role → `403`; chưa đăng nhập/token hết hạn → `401`.

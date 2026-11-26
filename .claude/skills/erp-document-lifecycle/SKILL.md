@@ -98,14 +98,16 @@ Luồng (Overview 5.5, 5.6): `PO → PR → PINV`, `SO → DN → SINV`, `PR/DN 
   - Return → `return_against_item_id` (dòng gốc), header `return_against`.
 - `qty` mặc định = phần còn lại của dòng nguồn; bỏ dòng có phần còn lại = 0:
   - PO→PR: `qty - received_qty`; SO→DN: `qty - delivered_qty`.
-  - PR→PINV, DN→SINV: `qty - Σ qty các dòng hoá đơn submitted link dòng đó` (dòng PR/DN **không có** cột `billed_qty` trong schema → tính bằng query).
+  - PR→PINV, DN→SINV: `qty - billed_qty` của dòng PR/DN.
   - Return: `qty - returned_qty`, ghi qty âm trên chứng từ return.
-- Khi **submit** chứng từ sau, trong transaction, cộng vào dòng nguồn và chặn vượt `qty`:
-  - PR/DN → `received_qty` / `delivered_qty` của dòng PO/SO.
-  - PINV/SINV → `billed_qty` của dòng PO/SO (nếu có link) + kiểm tra không vượt số còn lại của dòng PR/DN.
-  - Return → `returned_qty` của dòng PR/DN gốc, **và** trừ `received_qty`/`delivered_qty` của dòng PO/SO (dòng return giữ `*_order_item_id` của dòng gốc, qty âm) → `per_*` và status PO/SO tính lại (Overview mục 9, quyết định 3).
+- Ngữ nghĩa số lượng dòng PO/SO (Overview mục 9, quyết định 3): `received_qty`/`delivered_qty` là số **ròng** (return trừ đi), `returned_qty` là tổng đã trả (chỉ tăng). Số gộp = ròng + `returned_qty`, chỉ tính khi đọc.
+- Khi **submit** chứng từ sau, trong transaction, cập nhật dòng nguồn và chặn vượt:
+  - PR/DN → `received_qty` / `delivered_qty` của dòng PO/SO += qty; chặn nếu số ròng > `qty` đặt.
+  - PINV/SINV → `billed_qty` dòng PR/DN += qty (chặn > `qty` dòng PR/DN) và `billed_qty` dòng PO/SO += qty (nếu có link) → `per_billed` của cả PR/DN và PO/SO.
+  - Return → dòng PR/DN gốc `returned_qty += |qty|` (chặn > `qty - returned_qty`) → `per_returned`, status PR/DN gốc; dòng PO/SO `received_qty`/`delivered_qty −= |qty|` và `returned_qty += |qty|` → `per_*`, status PO/SO. **Không** đụng `billed_qty` hay hoá đơn.
   - Đây mới là kiểm tra thật; lúc create-from chỉ là gợi ý.
-- Khi **cancel**: trừ lại đúng lượng đó.
+- Khi **cancel**: đảo ngược đúng lượng đó. Cancel return bị chặn nếu sau khi đảo số ròng trên PO/SO vượt `qty` (đã nhận/giao bù rồi).
+- Trả để giao bù → lập PR/DN mới như thường. Trả để hoàn tiền / không giao tiếp → **Close** PO/SO (mục 6). Hoàn tiền trên hoá đơn cần Credit/Debit Note — ngoài phạm vi.
 - Return: `is_return = true`, `rate` copy từ dòng gốc (không cho sửa). Giá trị **kho** của return do `stock-ledger` quyết định: PR return xuất theo rate PR gốc; DN return nhập lại theo **giá vốn lúc xuất** (SLE gốc), không theo giá bán trên dòng.
 
 ## 5. Chặn cancel khi còn chứng từ sau
@@ -122,9 +124,12 @@ Draft link vào không chặn (nhưng nên báo để user xoá).
 
 ## 6. per_* và status
 
-- `per_received = Σ min(received_qty, qty) / Σ qty × 100` (tương tự `per_delivered`, `per_billed`). Tính lại từ dòng mỗi lần thay đổi, không cộng dồn phần trăm.
-- Status PO (theo ERPNext, Overview mục 9): `Draft` → `To Receive and Bill` → `To Bill` / `To Receive` → `Completed`; `Cancelled`. SO: `To Deliver and Bill` / `To Bill` / `To Deliver` / `Completed`. Return làm `per_*` giảm thì status lùi lại tương ứng.
-- Hoá đơn: `Unpaid` → `Partly Paid` → `Paid`; `Overdue` khi `due_date < today` và `outstanding_amount > 0` (job BullMQ hằng ngày). Payment làm sau (Overview 5.7): khi chưa có PE, hoá đơn dừng ở Unpaid/Overdue.
+- `per_received = Σ min(received_qty, qty) / Σ qty × 100` (dùng số ròng; tương tự `per_delivered`, `per_billed`). PR/DN: `per_billed = Σ billed_qty / Σ qty`, `per_returned = Σ returned_qty / Σ qty`. Tính lại từ dòng mỗi lần thay đổi, không cộng dồn phần trăm.
+- `docstatus` là nguồn sự thật vòng đời; `status` là tiến độ, enum riêng theo nhóm, chỉ `computeStatus()` được ghi. `Draft` ⇔ `docstatus = 0`, `Cancelled` ⇔ `docstatus = 2` — DB có CHECK, ghi sai là lỗi. Stock Entry, Payment Entry không có `status`.
+- Status PO (`purchase_order_status`): `Draft` → `To Receive and Bill` → `To Bill` / `To Receive` → `Completed`; `Closed`; `Cancelled`. SO (`sales_order_status`): `To Deliver and Bill` / `To Bill` / `To Deliver` / `Completed` / `Closed`. Return làm `per_*` giảm thì status lùi lại.
+- **Close / Reopen** PO/SO: hành động riêng, chỉ khi `docstatus = 1` và chưa `Completed`; `Closed` chặn tạo PR/DN/hoá đơn mới từ đơn đó. Reopen → `computeStatus()` lại.
+- PR/DN (`stock_doc_status`, dùng chung): chứng từ return → `Return`; chứng từ thường → `Return Issued` nếu `per_returned = 100`, ngược lại `Completed` nếu `per_billed = 100`, còn lại `To Bill`.
+- Hoá đơn (`invoice_status`), ưu tiên: `Paid` (outstanding = 0) > `Overdue` (outstanding > 0 và `due_date < today`, job BullMQ hằng ngày) > `Partly Paid` > `Unpaid`. Payment làm sau (Overview 5.7): khi chưa có PE, hoá đơn dừng ở Unpaid/Overdue.
 - Payment Entry: lock dòng hoá đơn (`FOR UPDATE`) rồi kiểm tra `paid_amount ≤ outstanding_amount`; submit trừ, cancel cộng lại `outstanding_amount` và tính lại status. `party_*`, `reference_*` là polymorphic → validate khớp loại (Receive ↔ Customer ↔ Sales Invoice, Pay ↔ Supplier ↔ Purchase Invoice).
 - `amount = qty × rate`, `grand_total = Σ amount` — server tính lại mỗi lần lưu Draft, không nhận từ client.
 - Status là trường **dẫn xuất**: viết một hàm thuần `computeStatus(doc)` và unit test nó riêng.

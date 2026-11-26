@@ -141,10 +141,11 @@ Master Data (+ Stock Entry Receipt làm tồn đầu kỳ)
 |---|---|---|
 | 1 | Cấp `name` (naming series) ngay khi tạo Draft; xoá Draft thì số bị nhảy, không tái dùng | Có (autoname khi insert) |
 | 2 | Không repost, không posting lùi ngày (xem bảng mục 4) | Không — đơn giản hoá có chủ đích |
-| 3 | PR/DN return trừ `received_qty`/`delivered_qty` của dòng PO/SO (dòng return giữ `*_order_item_id`, qty âm) và cộng `returned_qty` dòng gốc → `per_*`, status PO/SO tính lại | Có |
+| 3 | Dòng PO/SO: `received_qty`/`delivered_qty` là số **ròng** (return trừ), `returned_qty` là tổng đã trả. Return cộng `returned_qty` cả dòng PR/DN gốc lẫn dòng PO/SO → `per_*`, status tính lại; không đụng hoá đơn | Có |
 | 4 | Prisma giữ tên bảng/field snake_case như schema; tiền `Decimal(18,2)`, qty `Decimal(18,3)`, rate/valuation `Decimal(18,6)`, `per_*` `Decimal(5,2)` | Có (fieldname snake_case) |
-| 5 | Status theo ERPNext: PO `Draft / To Receive and Bill / To Bill / To Receive / Completed / Cancelled` (SO: `To Deliver and Bill / To Bill / To Deliver`); invoice `Draft / Unpaid / Partly Paid / Paid / Overdue / Cancelled` | Có |
+| 5 | Status là enum riêng theo nhóm, lưu dạng dẫn xuất, khớp `docstatus` (CHECK): PO `Draft / To Receive and Bill / To Bill / To Receive / Completed / Closed / Cancelled` (SO: `To Deliver and Bill / To Bill / To Deliver`); PR/DN `Draft / To Bill / Completed / Return / Return Issued / Cancelled`; invoice `Draft / Unpaid / Partly Paid / Paid / Overdue / Cancelled` | Có |
 | 6 | `STOCK_LOW` gửi cho user role STOCK và ADMIN | Gần đúng (ERPNext gửi Stock Manager) |
+| 7 | Trả hàng để hoàn tiền/không giao tiếp → **Close** PO/SO bằng tay. Tiền hoàn cần Credit/Debit Note (ngoài phạm vi), hoá đơn giữ nguyên công nợ | Có (Close); Credit Note để sau |
 
 ## 10. Tham khảo
 PO/PR/PINV/Return: docs.frappe.io/erpnext/{purchase-order, purchase-receipt, purchase-invoice, purchase-return} ·

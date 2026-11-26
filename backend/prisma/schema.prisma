@@ -2,6 +2,7 @@
 // Quy ước (docs/MiniERP_Overview.md mục 9 + skill nest-module-conventions):
 // - Bảng/field snake_case giữ đúng tên ERPNext; model PascalCase + @@map.
 // - Tiền Decimal(18,2), qty Decimal(18,3), rate/valuation Decimal(18,6), per_* Decimal(5,2).
+// - received_qty/delivered_qty trên dòng PO/SO là số RÒNG (trả hàng làm giảm), returned_qty là tổng đã trả.
 // - Thời gian Timestamptz (UTC). created_by/updated_by là uuid user, không FK.
 // - Cột polymorphic (voucher_*, ref_*, party_*, reference_*) không FK, validate ở service.
 
@@ -54,6 +55,7 @@ enum PurchaseOrderStatus {
   TO_BILL             @map("To Bill")
   TO_RECEIVE          @map("To Receive")
   COMPLETED           @map("Completed")
+  CLOSED              @map("Closed")
   CANCELLED           @map("Cancelled")
 
   @@map("purchase_order_status")
@@ -65,9 +67,21 @@ enum SalesOrderStatus {
   TO_BILL             @map("To Bill")
   TO_DELIVER          @map("To Deliver")
   COMPLETED           @map("Completed")
+  CLOSED              @map("Closed")
   CANCELLED           @map("Cancelled")
 
   @@map("sales_order_status")
+}
+
+enum StockDocStatus {
+  DRAFT         @map("Draft")
+  TO_BILL       @map("To Bill")
+  COMPLETED     @map("Completed")
+  RETURN        @map("Return")
+  RETURN_ISSUED @map("Return Issued")
+  CANCELLED     @map("Cancelled")
+
+  @@map("stock_doc_status")
 }
 
 enum InvoiceStatus {
@@ -431,6 +445,7 @@ model PurchaseOrderItem {
   amount       Decimal  @db.Decimal(18, 2)
   received_qty Decimal  @default(0) @db.Decimal(18, 3)
   billed_qty   Decimal  @default(0) @db.Decimal(18, 3)
+  returned_qty Decimal  @default(0) @db.Decimal(18, 3)
   created_at   DateTime @default(now()) @db.Timestamptz(6)
   updated_at   DateTime @updatedAt @db.Timestamptz(6)
   created_by   String?  @db.Uuid
@@ -450,19 +465,21 @@ model PurchaseOrderItem {
 }
 
 model PurchaseReceipt {
-  id             String   @id @default(uuid()) @db.Uuid
-  name           String   @unique
-  supplier_id    String   @db.Uuid
-  posting_date   DateTime @db.Date
-  is_return      Boolean  @default(false)
-  return_against String?  @db.Uuid
-  grand_total    Decimal  @default(0) @db.Decimal(18, 2)
-  status         String   @default("Draft")
-  docstatus      Int      @default(0) @db.SmallInt
-  created_at     DateTime @default(now()) @db.Timestamptz(6)
-  updated_at     DateTime @updatedAt @db.Timestamptz(6)
-  created_by     String?  @db.Uuid
-  updated_by     String?  @db.Uuid
+  id             String         @id @default(uuid()) @db.Uuid
+  name           String         @unique
+  supplier_id    String         @db.Uuid
+  posting_date   DateTime       @db.Date
+  is_return      Boolean        @default(false)
+  return_against String?        @db.Uuid
+  grand_total    Decimal        @default(0) @db.Decimal(18, 2)
+  per_billed     Decimal        @default(0) @db.Decimal(5, 2)
+  per_returned   Decimal        @default(0) @db.Decimal(5, 2)
+  status         StockDocStatus @default(DRAFT)
+  docstatus      Int            @default(0) @db.SmallInt
+  created_at     DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime       @updatedAt @db.Timestamptz(6)
+  created_by     String?        @db.Uuid
+  updated_by     String?        @db.Uuid
 
   supplier           Supplier              @relation(fields: [supplier_id], references: [id], onDelete: Restrict)
   return_against_doc PurchaseReceipt?      @relation("PurchaseReceiptReturn", fields: [return_against], references: [id], onDelete: Restrict)
@@ -486,6 +503,7 @@ model PurchaseReceiptItem {
   purchase_order_item_id String?  @db.Uuid
   return_against_item_id String?  @db.Uuid
   returned_qty           Decimal  @default(0) @db.Decimal(18, 3)
+  billed_qty             Decimal  @default(0) @db.Decimal(18, 3)
   created_at             DateTime @default(now()) @db.Timestamptz(6)
   updated_at             DateTime @updatedAt @db.Timestamptz(6)
   created_by             String?  @db.Uuid
@@ -595,6 +613,7 @@ model SalesOrderItem {
   amount        Decimal  @db.Decimal(18, 2)
   delivered_qty Decimal  @default(0) @db.Decimal(18, 3)
   billed_qty    Decimal  @default(0) @db.Decimal(18, 3)
+  returned_qty  Decimal  @default(0) @db.Decimal(18, 3)
   created_at    DateTime @default(now()) @db.Timestamptz(6)
   updated_at    DateTime @updatedAt @db.Timestamptz(6)
   created_by    String?  @db.Uuid
@@ -614,19 +633,21 @@ model SalesOrderItem {
 }
 
 model DeliveryNote {
-  id             String   @id @default(uuid()) @db.Uuid
-  name           String   @unique
-  customer_id    String   @db.Uuid
-  posting_date   DateTime @db.Date
-  is_return      Boolean  @default(false)
-  return_against String?  @db.Uuid
-  grand_total    Decimal  @default(0) @db.Decimal(18, 2)
-  status         String   @default("Draft")
-  docstatus      Int      @default(0) @db.SmallInt
-  created_at     DateTime @default(now()) @db.Timestamptz(6)
-  updated_at     DateTime @updatedAt @db.Timestamptz(6)
-  created_by     String?  @db.Uuid
-  updated_by     String?  @db.Uuid
+  id             String         @id @default(uuid()) @db.Uuid
+  name           String         @unique
+  customer_id    String         @db.Uuid
+  posting_date   DateTime       @db.Date
+  is_return      Boolean        @default(false)
+  return_against String?        @db.Uuid
+  grand_total    Decimal        @default(0) @db.Decimal(18, 2)
+  per_billed     Decimal        @default(0) @db.Decimal(5, 2)
+  per_returned   Decimal        @default(0) @db.Decimal(5, 2)
+  status         StockDocStatus @default(DRAFT)
+  docstatus      Int            @default(0) @db.SmallInt
+  created_at     DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime       @updatedAt @db.Timestamptz(6)
+  created_by     String?        @db.Uuid
+  updated_by     String?        @db.Uuid
 
   customer           Customer           @relation(fields: [customer_id], references: [id], onDelete: Restrict)
   return_against_doc DeliveryNote?      @relation("DeliveryNoteReturn", fields: [return_against], references: [id], onDelete: Restrict)
@@ -650,6 +671,7 @@ model DeliveryNoteItem {
   sales_order_item_id    String?  @db.Uuid
   return_against_item_id String?  @db.Uuid
   returned_qty           Decimal  @default(0) @db.Decimal(18, 3)
+  billed_qty             Decimal  @default(0) @db.Decimal(18, 3)
   created_at             DateTime @default(now()) @db.Timestamptz(6)
   updated_at             DateTime @updatedAt @db.Timestamptz(6)
   created_by             String?  @db.Uuid

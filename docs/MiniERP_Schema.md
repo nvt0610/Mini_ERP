@@ -189,6 +189,7 @@ erDiagram
         decimal amount
         decimal received_qty
         decimal billed_qty
+        decimal returned_qty
     }
     purchase_receipt {
         uuid id PK
@@ -197,6 +198,8 @@ erDiagram
         bool is_return
         uuid return_against FK
         decimal grand_total
+        decimal per_billed
+        decimal per_returned
         string status
         int docstatus
     }
@@ -211,6 +214,7 @@ erDiagram
         uuid purchase_order_item_id FK
         uuid return_against_item_id FK
         decimal returned_qty
+        decimal billed_qty
     }
     purchase_invoice {
         uuid id PK
@@ -234,7 +238,7 @@ erDiagram
     }
 ```
 
-> `purchase_invoice.status` = Draft | Unpaid | Partly Paid | Paid | Overdue | Cancelled. `purchase_order.status` = Draft | To Receive and Bill | To Bill | To Receive | Completed | Cancelled. `purchase_receipt.status` là chuỗi theo ERPNext (Draft | To Bill | Completed | Return | Return Issued | Cancelled), chưa khoá enum. `purchase_receipt_item.return_against_item_id` = dòng PR gốc (khi `is_return`).
+> `purchase_invoice.status` = Draft | Unpaid | Partly Paid | Paid | Overdue | Cancelled. `purchase_order.status` = Draft | To Receive and Bill | To Bill | To Receive | Completed | Closed | Cancelled. `purchase_receipt.status` = Draft | To Bill | Completed | Return | Return Issued | Cancelled (enum `stock_doc_status`, dùng chung với DN). `purchase_receipt_item.return_against_item_id` = dòng PR gốc (khi `is_return`).
 
 ## 5. Selling
 
@@ -271,6 +275,7 @@ erDiagram
         decimal amount
         decimal delivered_qty
         decimal billed_qty
+        decimal returned_qty
     }
     delivery_note {
         uuid id PK
@@ -279,6 +284,8 @@ erDiagram
         bool is_return
         uuid return_against FK
         decimal grand_total
+        decimal per_billed
+        decimal per_returned
         string status
         int docstatus
     }
@@ -293,6 +300,7 @@ erDiagram
         uuid sales_order_item_id FK
         uuid return_against_item_id FK
         decimal returned_qty
+        decimal billed_qty
     }
     sales_invoice {
         uuid id PK
@@ -316,7 +324,7 @@ erDiagram
     }
 ```
 
-> `sales_invoice.status` = Draft | Unpaid | Partly Paid | Paid | Overdue | Cancelled. `sales_order.status` = Draft | To Deliver and Bill | To Bill | To Deliver | Completed | Cancelled. `delivery_note.status` là chuỗi theo ERPNext (Draft | To Bill | Completed | Return | Return Issued | Cancelled), chưa khoá enum. `delivery_note_item.return_against_item_id` = dòng DN gốc (khi `is_return`).
+> `sales_invoice.status` = Draft | Unpaid | Partly Paid | Paid | Overdue | Cancelled. `sales_order.status` = Draft | To Deliver and Bill | To Bill | To Deliver | Completed | Closed | Cancelled. `delivery_note.status` = Draft | To Bill | Completed | Return | Return Issued | Cancelled (enum `stock_doc_status`). `delivery_note_item.return_against_item_id` = dòng DN gốc (khi `is_return`).
 
 ## 6. Payment
 
@@ -349,11 +357,22 @@ erDiagram
 
 ## Ghi chú thiết kế
 - Link theo dòng (`*_item_id`) → tính `received_qty`, `delivered_qty`, `billed_qty`, `returned_qty` → suy ra `per_*`.
-- `return_against_item_id`: dòng trả trỏ đúng dòng gốc → cộng `returned_qty` đúng dòng, lấy giá gốc; chặn trả quá `qty - returned_qty`. Dòng trả cũng giữ `purchase_order_item_id`/`sales_order_item_id` của dòng gốc → trừ `received_qty`/`delivered_qty` trên PO/SO (qty âm).
+- **Số lượng trên dòng PO/SO** (theo ERPNext): `received_qty`/`delivered_qty` là số **ròng** (đã nhận/giao trừ đã trả); `returned_qty` là tổng đã trả, chỉ tăng. Số gộp đã từng nhận/giao = ròng + `returned_qty`, tính khi đọc. `per_received`/`per_delivered` và kiểm tra nhận/giao vượt dùng số ròng.
+- **Trả hàng** (`is_return`, qty âm trên dòng — kiểm tra ở service): dòng trả trỏ `return_against_item_id` = dòng PR/DN gốc và giữ `purchase_order_item_id`/`sales_order_item_id` của dòng gốc. Submit return trong 1 transaction:
+  1. Ghi SLE + Bin (PR return xuất theo rate PR gốc; DN return nhập theo giá vốn lúc xuất).
+  2. Dòng gốc: `returned_qty += số trả` (chặn vượt `qty - returned_qty`) → `per_returned`, status PR/DN gốc (`Return Issued` khi = 100%).
+  3. Dòng PO/SO: `received_qty`/`delivered_qty −= số trả`, `returned_qty += số trả` → `per_*`, status PO/SO tính lại (đơn quay về To Receive/To Deliver).
+  4. **Không** đụng `billed_qty` hay hoá đơn.
+  Cancel return đảo ngược cả 3 bước; chặn nếu số ròng sau đó vượt `qty` (đã giao/nhận bù) hoặc làm tồn âm.
+- **Trả để giao bù**: lập PR/DN mới như thường. **Trả để hoàn tiền / không giao tiếp**: user **Close** đơn (status `Closed`, chỉ khi `docstatus = 1`, mở lại được). Hoàn tiền trên hoá đơn cần Credit/Debit Note — ngoài phạm vi, hoá đơn vẫn giữ nguyên công nợ.
+- `billed_qty` trên dòng PR/DN: cộng khi submit hoá đơn link dòng đó → chặn lên hoá đơn vượt, tính `per_billed` PR/DN.
 - `*_invoice_item` link cả dòng PO/SO lẫn dòng PR/DN → chặn cancel PR/DN đã lên hoá đơn; cho phép PR/DN không qua PO/SO vẫn lên hoá đơn.
 - Polymorphic (`voucher_*`, `ref_*`, `party_*`, `reference_*`) không có FK cứng → validate ở service.
 - Index: `stock_ledger_entry(item_id, warehouse_id, posting_datetime)`, `stock_ledger_entry(voucher_type, voucher_id)`, `*_invoice(status, due_date)`, `notification(user_id, is_read)`.
-- CHECK constraint (thêm tay trong migration `init_schema`): `docstatus IN (0,1,2)` trên mọi chứng từ; `bin.actual_qty >= 0`; `payment_entry.paid_amount > 0`; PR/DN `is_return` ⇔ `return_against IS NOT NULL`.
+- **`docstatus` vs `status`**: `docstatus` là nguồn sự thật của vòng đời (0/1/2). `status` là trạng thái tiến độ, enum riêng theo nhóm chứng từ, lưu trong DB nhưng là giá trị **dẫn xuất** — chỉ hàm `computeStatus()` ghi, trong cùng transaction với thay đổi số liệu. `Draft` ⇔ `docstatus = 0`, `Cancelled` ⇔ `docstatus = 2` (CHECK). Stock Entry, Payment Entry không có `status`.
+- Thứ tự ưu tiên status hoá đơn: `Paid` (outstanding = 0) > `Overdue` (outstanding > 0 và `due_date` < hôm nay) > `Partly Paid` > `Unpaid`.
+- CHECK constraint (thêm tay trong migration): `docstatus IN (0,1,2)`; `status` khớp `docstatus`; `bin.actual_qty >= 0`; `payment_entry.paid_amount > 0`; PR/DN `is_return` ⇔ `return_against IS NOT NULL`; các cột `*_qty` tích luỹ (`received/delivered/billed/returned_qty`) `>= 0`.
+- Partial unique `stock_ledger_entry(voucher_detail_id, warehouse_id) WHERE is_cancelled = false` → 1 dòng chứng từ không ghi sổ 2 lần vào cùng kho (Transfer vẫn ghi 2 kho).
 - FK tới master/chứng từ nguồn là `ON DELETE RESTRICT`; bảng dòng `ON DELETE CASCADE` theo header (chỉ có tác dụng khi xoá Draft).
 - Prisma: `updated_at` là `@updatedAt` (không có default ở DB) → câu SQL raw INSERT/UPDATE phải tự set `updated_at = now()`.
 - Chừa mở rộng: thêm `company_id` (SaaS), `uom_conversion`, `price_list`, `is_return` trên invoice (Credit/Debit Note).

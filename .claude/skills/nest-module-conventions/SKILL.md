@@ -58,7 +58,7 @@ Mỗi DocType một thư mục con: `<doctype>.module.ts`, `.controller.ts`, `.s
 - Enum (role, payment_type, status…) dùng Prisma `enum` khi tập giá trị cố định trong docs; giữ đúng chuỗi ERPNext ("Partly Paid", "Material Receipt") bằng `@map`.
 - Index ghi trong Schema mục "Ghi chú thiết kế" phải có trong `@@index`. FK chuẩn → `@relation`; cột polymorphic (`voucher_*`, `ref_*`, `party_*`, `reference_*`) **không** có FK, validate ở service.
 - Bảng dòng: `parent_id` + `idx`, `onDelete: Cascade` chỉ có tác dụng khi xoá Draft.
-- Schema thật: `backend/prisma/schema.prisma` (29 bảng, migration đầu `init_schema`). Sửa schema → sửa cả `docs/MiniERP_Schema.md`.
+- Schema thật: `backend/prisma/schema.prisma` (29 bảng; migrations `init_schema`, `returns_and_status`). CHECK, partial index được thêm tay trong SQL migration — Prisma không quản lý chúng nên migration mới không xoá, nhưng cũng không tự tạo lại: khi đổi cột liên quan phải tự sửa SQL. Sửa schema → sửa cả `docs/MiniERP_Schema.md`.
 - Self-relation return: scalar giữ tên ERPNext `return_against`, relation field tên `return_against_doc`.
 - `updated_at` là `@updatedAt` (không default ở DB) → mọi SQL raw INSERT/UPDATE tự set `updated_at = now()`.
 - Migration: `npm run prisma:migrate -- --name <mô_tả>` (dev). View báo cáo và constraint Prisma không biểu diễn được (CHECK, partial index) → sửa tay file SQL của migration, không chạy SQL ngoài migration.

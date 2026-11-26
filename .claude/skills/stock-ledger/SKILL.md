@@ -81,6 +81,8 @@ Trong cùng transaction với `docstatus = 2` của chứng từ:
 
 Giới hạn đã chấp nhận: không có repost. Cancel chứng từ cũ khi đã có giao dịch sau đó thì giá bình quân của các giao dịch sau **không** được tính lại. Không cho posting lùi ngày (`posting_datetime` = thời điểm submit) để giữ sổ đúng thứ tự.
 
+Trả hàng chỉ đổi tồn qua SLE của chính chứng từ return; cập nhật `returned_qty`/`received_qty`/`delivered_qty` là việc của `erp-document-lifecycle`, không ghi thêm SLE nào khác.
+
 ## 6. Sau commit
 
 Không enqueue trong transaction. Sau khi commit, với mỗi Bin đã đổi mà `actual_qty < item.min_qty` → đẩy job BullMQ tạo notification `STOCK_LOW` cho user role STOCK và ADMIN. Cache Redis của báo cáo tồn (nếu có) bị xoá cũng sau commit.
@@ -88,6 +90,7 @@ Không enqueue trong transaction. Sau khi commit, với mỗi Bin đã đổi m�
 ## 7. Index & báo cáo
 
 - Index bắt buộc: `stock_ledger_entry(item_id, warehouse_id, posting_datetime)`, `stock_ledger_entry(voucher_type, voucher_id)`, unique `bin(item_id, warehouse_id)`.
+- Chống ghi trùng: partial unique `stock_ledger_entry(voucher_detail_id, warehouse_id) WHERE is_cancelled = false` (thêm tay trong migration `returns_and_status`). Lỗi unique ở đây = bug submit 2 lần → không bắt rồi bỏ qua. Vì vậy khi cancel phải đặt `is_cancelled = true` cho SLE gốc **trước** khi insert SLE đảo ngược (SLE đảo ngược insert luôn với `is_cancelled = true`).
 - `voucher_*` là polymorphic, không có FK → validate voucher tồn tại trong service.
 - Báo cáo là PostgreSQL View: Stock Balance đọc `bin`; Stock Ledger đọc `stock_ledger_entry WHERE is_cancelled = false`.
 
