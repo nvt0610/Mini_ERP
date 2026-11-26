@@ -1,0 +1,18 @@
+# Thông tin cá nhân, không đưa lên repo public
+CV/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+
+# Claude Code: cấu hình cá nhân
+.claude/settings.local.json
+
+# Build output & dependencies
+dist/
+node_modules/
+coverage/
+*.tsbuildinfo
+
+# Env
+.env

@@ -1,0 +1,152 @@
+# Mini ERP – Kho & Bán hàng (tài liệu tổng)
+
+> Gộp từ `MiniERP_Idea.md`, `MiniERP_Scope.md`, `MiniERP_Flow.md` (bản cũ trong `docs/archive/`).
+> Schema DB xem `MiniERP_Schema.md`. Tên DocType/field giữ theo ERPNext: https://docs.frappe.io/erpnext
+
+## 1. Ý tưởng & mục tiêu
+- Web quản lý kho + bán hàng cho shop/doanh nghiệp nhỏ, mô phỏng lõi **ERPNext/Odoo** (đặt tên, luồng chứng từ, sổ kho) → sau dễ chuyển sang ERPNext/Odoo.
+- Mục tiêu: luyện NestJS + tư duy ERP, project chính cho CV.
+- Phạm vi: **bản tinh gọn** (~20 khối bảng, 6–8 tuần), giữ 100% lõi ERP, cắt phần tiện ích.
+
+## 2. Stack
+- **Backend:** NestJS, TypeScript, Prisma, PostgreSQL
+- **Hạ tầng:** Redis (cache, lock), BullMQ (job nền)
+- **Auth:** JWT + refresh token, 4 role cố định
+- **Frontend:** React (mức đủ dùng)
+- **DevOps/Test:** Docker Compose, GitHub Actions, Jest, Supertest
+
+## 3. Cốt lõi ERP (không được tỉa)
+| Thành phần | Vì sao |
+|---|---|
+| `docstatus` 0 Draft → 1 Submitted → 2 Cancelled | Vòng đời chứng từ |
+| Submit/Cancel trong **1 transaction** | Chứng từ và sổ kho luôn khớp |
+| Cancel = đảo ngược, không xoá | Sổ sách bất biến |
+| Naming series (`PO-0001`…) | Truy vết |
+| **Stock Ledger Entry + Bin**, giá vốn **Moving Average** | Tồn = tổng sổ |
+| Lock Bin + chặn tồn âm | Xử lý đồng thời |
+| PO → PR → PINV → (Payment) | Procure to Pay |
+| SO → DN → SINV → (Payment) | Order to Cash |
+| Tạo chứng từ sau **từ** chứng từ trước + link theo dòng | `per_received`, `per_delivered`, `per_billed` |
+| Trả hàng phía kho (PR/DN `is_return`) | Đảo ngược có kiểm soát |
+| Stock Entry Receipt / Issue / Transfer | Nhập/xuất/chuyển ngoài mua bán |
+
+## 4. Tinh gọn so với ERPNext
+| Thành phần | ERPNext | Bản này |
+|---|---|---|
+| Phân quyền | Role Permission theo DocType | 4 role cố định ADMIN / STOCK / SALES / PURCHASE, 1 user nhiều role + `@Roles()` |
+| Audit | `audit_log` JSON | `created_by/updated_by/created_at/updated_at` |
+| Item Group, Warehouse | Cây | Phẳng |
+| UOM | Có quy đổi | 1 item 1 UOM |
+| Giá | Price List + Item Price | `standard_buying_rate/selling_rate` trên Item |
+| Tồn đầu kỳ | Stock Reconciliation | Stock Entry – Material Receipt |
+| Payment | 1 phiếu ↔ nhiều HĐ, trả trước | 1 phiếu ↔ 1 HĐ, trả nhiều lần |
+| Notification | WebSocket + email | In-app, frontend polling |
+| Báo cáo | Prepared Report nền | Query trực tiếp (+ cache Redis) |
+| Định giá lại | Repost Item Valuation, cho posting lùi ngày | Không repost; `posting_datetime` = lúc submit, không lùi ngày |
+
+**Bỏ (để sau):** Role Profile, Document Follow, Prepared Report, Amend, Stock Reconciliation, Debit/Credit Note, Update Stock trên Invoice, email/WebSocket, Payment Order/Request, FIFO, GL/kế toán, thuế, đa tiền tệ, serial/batch, Quotation, Material Request, Workflow duyệt, BOM/Work Order.
+
+## 5. Module & flow
+
+### 5.1 Auth
+Login JWT + refresh token (lưu hash, revoke được). Guard theo danh sách role của user (`user_role`). Ma trận quyền 4 role: `MiniERP_Roles.md`.
+
+### 5.2 Document Core (mọi chứng từ)
+- Draft: sửa/xoá được, chưa tác động gì. Submit: khoá + chạy nghiệp vụ trong 1 transaction. Cancel: đảo ngược tác động.
+- Không cho cancel nếu chứng từ sau còn link (vd. PR đã có PINV, DN đã có return).
+- Naming series: `PO- PR- PINV- SO- DN- SINV- PE- STE-` (lock dòng `naming_series` khi cấp số).
+- "Create from": copy dòng hàng + giữ link dòng nguồn.
+
+### 5.3 Master Data
+Item (`item_code`, group, uom, `is_stock_item`, `min_qty`, giá chuẩn), Item Group, UOM, Warehouse, Customer, Supplier. Đã có giao dịch → chỉ `disabled`, không xoá.
+
+### 5.4 Stock
+- Chỉ **PR, DN, Stock Entry** làm đổi tồn.
+- Submit: lock `bin` (`SELECT … FOR UPDATE`) → chặn tồn âm khi xuất → tính Moving Average → ghi SLE (`actual_qty ±`, `valuation_rate`, `voucher_*`) → cập nhật Bin.
+- Cancel: SLE gốc `is_cancelled = true` + ghi SLE đảo ngược + cập nhật Bin, **cùng transaction** với `docstatus = 2`.
+- Stock Entry: Material Receipt (→ t_warehouse), Material Issue (s_warehouse →), Material Transfer (s → t).
+
+### 5.5 Buying – Procure to Pay
+```
+PO ──► PR (kho +) ──► PINV (phải trả +) ──► PE Pay (phải trả −)
+        ↺ PR return (kho −)
+```
+| Chứng từ | Kho | Tiền |
+|---|---|---|
+| Purchase Order | – | – (cam kết) |
+| Purchase Receipt | Nhập | – |
+| Purchase Invoice | – | `outstanding_amount` phải trả |
+| Payment Entry (Pay) | – | Giảm phải trả |
+
+- PO: `per_received`, `per_billed` đủ 100% → Completed.
+- Purchase Return: PR `is_return`, `return_against`, qty âm, giá theo PR gốc; không trả quá số đã nhận (`returned_qty`).
+
+### 5.6 Selling – Order to Cash
+```
+SO ──► DN (kho −) ──► SINV (phải thu +) ──► PE Receive (phải thu −)
+        ↺ DN return (kho +)
+```
+| Chứng từ | Kho | Tiền |
+|---|---|---|
+| Sales Order | – | – (xác nhận đơn) |
+| Delivery Note | Xuất (chặn tồn âm) | – |
+| Sales Invoice | – | Doanh thu + `outstanding_amount` phải thu |
+| Payment Entry (Receive) | – | Giảm phải thu |
+
+- SO: `per_delivered`, `per_billed` đủ → Completed. Luôn đi qua DN.
+- Sales Return: DN `is_return`, `return_against`, qty âm → nhập lại kho với giá vốn lúc xuất.
+
+### 5.7 Payment *(làm sau – không chặn lõi)*
+- `payment_type` Receive / Pay, 1 phiếu ↔ 1 hoá đơn, `paid_amount ≤ outstanding_amount`.
+- Submit → giảm `outstanding_amount` → Unpaid → Partly Paid → Paid. Cancel → cộng lại.
+- Khi chưa làm Payment: invoice dừng ở Unpaid/Overdue, vòng lõi vẫn chạy trọn.
+
+### 5.8 Background Jobs & Notification
+- BullMQ: sau khi Bin đổi, tồn < `min_qty` → notification `STOCK_LOW`; hằng ngày đánh dấu invoice Overdue.
+- Event phát **sau commit**; notification in-app lưu bảng, frontend polling.
+
+### 5.9 Reports (PostgreSQL Views)
+Stock Balance (Bin), Stock Ledger (SLE), Sales/Purchase Register, Accounts Receivable/Payable (tuổi nợ 0–30, 31–60, >60).
+
+## 6. Flow tổng
+```
+Master Data (+ Stock Entry Receipt làm tồn đầu kỳ)
+ ├─ PO → PR (kho +) → PINV (phải trả +) → [PE Pay]
+ │        ↺ PR return (kho −)
+ ├─ SO → DN (kho −) → SINV (phải thu +) → [PE Receive]
+ │        ↺ DN return (kho +)
+ ├─ Stock Entry: Receipt / Issue / Transfer
+ └─ Event → Jobs / Notification → Reports
+```
+
+## 7. Lộ trình
+| Tuần | Việc |
+|---|---|
+| 1 | Auth + Master Data + Document Core |
+| 2–3 | Stock (SLE, Bin, Moving Average) + Stock Entry |
+| 4 | Buying: PO → PR → PINV + Purchase Return |
+| 5 | Selling: SO → DN → SINV + Sales Return |
+| 6 | Payment + trạng thái hoá đơn *(có thể lùi)* |
+| 7 | BullMQ + Notification + báo cáo |
+| 8 | Test (giá vốn, submit/cancel), CI, deploy, README |
+
+## 8. Chừa đường mở rộng
+- Query qua repository/service → sau thêm filter `company_id` (SaaS) 1 chỗ; request context gom 1 chỗ.
+- Báo cáo là View tên rõ → Power BI đọc thẳng (user read-only).
+- UUID khoá chính, thời gian UTC.
+- Đối chiếu source: `erpnext/stock/stock_ledger.py`, `erpnext/stock/doctype/bin`; Odoo: `stock.move`, `stock.quant`.
+
+## 9. Quyết định đã chốt
+| # | Quyết định | Theo ERPNext |
+|---|---|---|
+| 1 | Cấp `name` (naming series) ngay khi tạo Draft; xoá Draft thì số bị nhảy, không tái dùng | Có (autoname khi insert) |
+| 2 | Không repost, không posting lùi ngày (xem bảng mục 4) | Không — đơn giản hoá có chủ đích |
+| 3 | PR/DN return trừ `received_qty`/`delivered_qty` của dòng PO/SO (dòng return giữ `*_order_item_id`, qty âm) và cộng `returned_qty` dòng gốc → `per_*`, status PO/SO tính lại | Có |
+| 4 | Prisma giữ tên bảng/field snake_case như schema; tiền `Decimal(18,2)`, qty `Decimal(18,3)`, rate/valuation `Decimal(18,6)`, `per_*` `Decimal(5,2)` | Có (fieldname snake_case) |
+| 5 | Status theo ERPNext: PO `Draft / To Receive and Bill / To Bill / To Receive / Completed / Cancelled` (SO: `To Deliver and Bill / To Bill / To Deliver`); invoice `Draft / Unpaid / Partly Paid / Paid / Overdue / Cancelled` | Có |
+| 6 | `STOCK_LOW` gửi cho user role STOCK và ADMIN | Gần đúng (ERPNext gửi Stock Manager) |
+
+## 10. Tham khảo
+PO/PR/PINV/Return: docs.frappe.io/erpnext/{purchase-order, purchase-receipt, purchase-invoice, purchase-return} ·
+SO/DN/SINV/Return: {sales-order, delivery-note, sales-invoice, sales-return} ·
+{payment-entry, stock-entry, stock-ledger-entries-of-cancelled-vouchers}

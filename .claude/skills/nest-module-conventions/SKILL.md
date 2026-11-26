@@ -1,0 +1,116 @@
+---
+name: nest-module-conventions
+description: Quy ước code backend NestJS + Prisma của Mini ERP — cấu trúc thư mục module, đặt tên Prisma model/field theo ERPNext (snake_case), DTO + ValidationPipe, @Roles() với 4 role cố định, audit created_by/updated_by qua request context, xử lý lỗi Prisma, phân trang, và cách viết unit/e2e test. Dùng khi tạo module/controller/service/DTO mới, thêm bảng vào schema.prisma, viết migration, hoặc viết test cho backend.
+---
+
+# NestJS Module Conventions (Mini ERP)
+
+Stack (Overview mục 2): NestJS 11, TypeScript strict, Prisma 6, PostgreSQL, Redis, BullMQ, JWT + refresh token, Jest + Supertest. Nghiệp vụ chứng từ xem `erp-document-lifecycle`, sổ kho xem `stock-ledger`.
+
+Hiện trạng code (`backend/src`): `main.ts` đặt global prefix `api` và CORS cho `http://localhost:5173`; `PrismaModule` là `@Global()` và export `PrismaService`; `GET /api/health` ping DB. `schema.prisma` chưa có bảng nào. Giữ nguyên những thứ đó khi thêm module.
+
+## 1. Cấu trúc thư mục
+
+```
+src/
+  common/
+    auth/          # JwtAuthGuard, RolesGuard, @Roles(), @CurrentUser()
+    context/       # RequestContext (AsyncLocalStorage): user hiện tại cho audit
+    document/      # base cho chứng từ: naming series, lockHeader, assert docstatus
+    errors/        # PrismaExceptionFilter
+    dto/           # PaginationQueryDto, ...
+  prisma/          # đã có
+  modules/
+    auth/          # login, refresh, logout, users
+    master/        # item, item-group, uom, warehouse, customer, supplier
+    stock/         # stock-ledger.service, bin, stock-entry
+    buying/        # purchase-order, purchase-receipt, purchase-invoice
+    selling/       # sales-order, delivery-note, sales-invoice
+    payment/       # payment-entry, mode-of-payment
+    notification/  # bảng notification + BullMQ processors
+    report/        # đọc PostgreSQL View
+```
+
+Mỗi DocType một thư mục con: `<doctype>.module.ts`, `.controller.ts`, `.service.ts`, `dto/`, `<doctype>.service.spec.ts`. Tên file kebab-case (`purchase-order.service.ts`). Module nghiệp vụ (`BuyingModule`…) import các module DocType con và `StockModule`.
+
+## 2. Prisma schema
+
+- Bảng và cột **giữ đúng tên trong `docs/MiniERP_Schema.md`** (snake_case theo ERPNext). Model PascalCase, map về tên bảng:
+  ```prisma
+  model PurchaseOrder {
+    id          String   @id @default(uuid()) @db.Uuid
+    name        String   @unique
+    supplier_id String   @db.Uuid
+    docstatus   Int      @default(0) @db.SmallInt
+    grand_total Decimal  @default(0) @db.Decimal(18, 2)
+    per_received Decimal @default(0) @db.Decimal(5, 2)
+    created_at  DateTime @default(now()) @db.Timestamptz(6)
+    updated_at  DateTime @updatedAt @db.Timestamptz(6)
+    created_by  String?  @db.Uuid
+    updated_by  String?  @db.Uuid
+    items       PurchaseOrderItem[]
+    @@map("purchase_order")
+  }
+  ```
+- Field giữ snake_case (không camelCase + `@map`) để code, API, docs và ERPNext dùng cùng một tên.
+- Tiền: `Decimal(18,2)`; qty: `Decimal(18,3)`; rate/valuation: `Decimal(18,6)`. Không dùng `Float`.
+- Thời gian `Timestamptz`, luôn lưu UTC.
+- Enum (role, payment_type, status…) dùng Prisma `enum` khi tập giá trị cố định trong docs; giữ đúng chuỗi ERPNext ("Partly Paid", "Material Receipt") bằng `@map`.
+- Index ghi trong Schema mục "Ghi chú thiết kế" phải có trong `@@index`. FK chuẩn → `@relation`; cột polymorphic (`voucher_*`, `ref_*`, `party_*`, `reference_*`) **không** có FK, validate ở service.
+- Bảng dòng: `parent_id` + `idx`, `onDelete: Cascade` chỉ có tác dụng khi xoá Draft.
+- Schema thật: `backend/prisma/schema.prisma` (29 bảng, migration đầu `init_schema`). Sửa schema → sửa cả `docs/MiniERP_Schema.md`.
+- Self-relation return: scalar giữ tên ERPNext `return_against`, relation field tên `return_against_doc`.
+- `updated_at` là `@updatedAt` (không default ở DB) → mọi SQL raw INSERT/UPDATE tự set `updated_at = now()`.
+- Migration: `npm run prisma:migrate -- --name <mô_tả>` (dev). View báo cáo và constraint Prisma không biểu diễn được (CHECK, partial index) → sửa tay file SQL của migration, không chạy SQL ngoài migration.
+
+## 3. Controller & DTO
+
+- Route: số nhiều kebab-case theo DocType: `/api/purchase-orders`, `/api/purchase-orders/:id/submit`, `/api/purchase-orders/:id/cancel`, `/api/purchase-receipts/from-purchase-order/:poId`.
+- Bật global `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })` trong `main.ts`. DTO dùng `class-validator` + `class-transformer` (cần `npm i class-validator class-transformer` lần đầu).
+- DTO tạo/sửa **không** nhận các field hệ thống: `name`, `docstatus`, `status`, `per_*`, `outstanding_amount`, `*_qty` trên dòng, `amount`, `grand_total`, audit. Server tự tính `amount = qty × rate`, `grand_total = Σ amount`.
+- Số thập phân nhận vào dạng string hoặc number, đổi sang `Prisma.Decimal` ở service; trả ra dạng string (Prisma Decimal serialize thành string — giữ nguyên, frontend tự format).
+- Controller mỏng: chỉ map HTTP ↔ service. Không gọi `prisma` trong controller.
+- Danh sách: `?page=1&page_size=20` (tối đa 100), sắp mặc định `created_at desc`, trả `{ data, total, page, page_size }`. Bộ lọc dùng tên field ERPNext (`?docstatus=1&supplier_id=...`).
+
+## 4. Auth & phân quyền
+
+- JWT access token ngắn hạn + refresh token lưu **hash** trong `refresh_token`, revoke bằng `revoked_at` (Overview 5.1). Chi tiết bảo mật token xem skill `auth-implementation-patterns`.
+- `JwtAuthGuard` global; route public đánh `@Public()` (login, refresh, health).
+- `@Roles('PURCHASE')` + `RolesGuard`; ADMIN luôn qua. Không làm Role Permission theo DocType. Role nào được gì: tra `docs/MiniERP_Roles.md` — không tự suy.
+- 1 user nhiều role: bảng `user_role (user_id, role)`, access token mang `roles[]`, `@CurrentUser()` trả `{ id, roles }`. `@Roles(a, b)` = có ít nhất 1 role khớp.
+
+## 5. Audit & request context
+
+- Mọi bảng có `created_by/updated_by/created_at/updated_at` (thay cho audit_log).
+- Middleware ghi user hiện tại vào `RequestContext` (AsyncLocalStorage); service lấy `created_by/updated_by` từ đó — không truyền `user` qua mọi tầng. Job BullMQ chạy với user hệ thống (null).
+- Truy vấn đi qua service/repository, không rải `prisma.xxx.findMany` khắp nơi — để sau thêm `company_id` (SaaS) chỉ sửa một chỗ (Overview mục 8).
+
+## 6. Lỗi
+
+`PrismaExceptionFilter` global:
+
+| Nguồn | HTTP |
+|---|---|
+| Prisma `P2002` (unique) | 409 |
+| Prisma `P2025` (not found) | 404 |
+| Prisma `P2003` (FK) | 409 — "đang được tham chiếu" |
+| Sai docstatus, còn chứng từ sau, master đã có giao dịch | 409 `ConflictException` |
+| Tồn âm, vượt số còn lại, `paid_amount > outstanding_amount` | 400 `BadRequestException` |
+
+Thông báo lỗi nghiệp vụ bằng tiếng Việt, nêu cụ thể chứng từ/item/kho liên quan. Không trả stack trace hay câu SQL ra client.
+
+## 7. Background job
+
+- BullMQ queue khai báo trong module sở hữu (`notification`). Job nhận id, không nhận cả object.
+- Chỉ enqueue **sau** khi transaction commit (Overview 5.8). Mỗi job có `attempts` + `backoff`, processor idempotent. Chi tiết xem skill `bullmq-specialist`.
+
+## 8. Test
+
+- Unit: `src/**/*.spec.ts` cạnh file (Jest `rootDir: src`). Tách logic tính toán (giá vốn, status, per_*, tổng tiền) thành hàm thuần để test không cần DB. Mock `PrismaService` chỉ cho service đơn giản.
+- E2E: `test/*.e2e-spec.ts` (`npm run test:e2e`), Supertest gọi app thật + Postgres thật (DB test riêng, `DATABASE_URL` trỏ `mini_erp_test`). Reset dữ liệu giữa các file bằng `TRUNCATE ... RESTART IDENTITY CASCADE`, không `prisma migrate reset` trong test.
+- Mọi thứ liên quan transaction, lock, đồng thời → bắt buộc e2e trên DB thật.
+- Trước khi báo xong: `npm run lint`, `npm run build`, `npm test`, và `npm run test:e2e` nếu có đụng tới DB.
+
+## 9. Không làm (đã cắt khỏi scope)
+
+Workflow duyệt, Amend, Role Profile, email/WebSocket, đa tiền tệ, thuế, GL, serial/batch, FIFO, UOM conversion, Price List — xem danh sách "Bỏ" ở Overview mục 4. Gặp yêu cầu chạm các phần này thì hỏi lại trước khi code.

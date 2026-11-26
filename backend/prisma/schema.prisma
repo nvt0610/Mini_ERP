@@ -1,0 +1,765 @@
+// Mini ERP – Prisma schema, dựng theo docs/MiniERP_Schema.md.
+// Quy ước (docs/MiniERP_Overview.md mục 9 + skill nest-module-conventions):
+// - Bảng/field snake_case giữ đúng tên ERPNext; model PascalCase + @@map.
+// - Tiền Decimal(18,2), qty Decimal(18,3), rate/valuation Decimal(18,6), per_* Decimal(5,2).
+// - Thời gian Timestamptz (UTC). created_by/updated_by là uuid user, không FK.
+// - Cột polymorphic (voucher_*, ref_*, party_*, reference_*) không FK, validate ở service.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum Role {
+  ADMIN
+  STOCK
+  SALES
+  PURCHASE
+
+  @@map("role")
+}
+
+enum NotificationKind {
+  STOCK_LOW
+  INVOICE_OVERDUE
+
+  @@map("notification_kind")
+}
+
+enum StockEntryType {
+  MATERIAL_RECEIPT  @map("Material Receipt")
+  MATERIAL_ISSUE    @map("Material Issue")
+  MATERIAL_TRANSFER @map("Material Transfer")
+
+  @@map("stock_entry_type")
+}
+
+enum StockVoucherType {
+  PURCHASE_RECEIPT @map("Purchase Receipt")
+  DELIVERY_NOTE    @map("Delivery Note")
+  STOCK_ENTRY      @map("Stock Entry")
+
+  @@map("stock_voucher_type")
+}
+
+enum PurchaseOrderStatus {
+  DRAFT               @map("Draft")
+  TO_RECEIVE_AND_BILL @map("To Receive and Bill")
+  TO_BILL             @map("To Bill")
+  TO_RECEIVE          @map("To Receive")
+  COMPLETED           @map("Completed")
+  CANCELLED           @map("Cancelled")
+
+  @@map("purchase_order_status")
+}
+
+enum SalesOrderStatus {
+  DRAFT               @map("Draft")
+  TO_DELIVER_AND_BILL @map("To Deliver and Bill")
+  TO_BILL             @map("To Bill")
+  TO_DELIVER          @map("To Deliver")
+  COMPLETED           @map("Completed")
+  CANCELLED           @map("Cancelled")
+
+  @@map("sales_order_status")
+}
+
+enum InvoiceStatus {
+  DRAFT       @map("Draft")
+  UNPAID      @map("Unpaid")
+  PARTLY_PAID @map("Partly Paid")
+  PAID        @map("Paid")
+  OVERDUE     @map("Overdue")
+  CANCELLED   @map("Cancelled")
+
+  @@map("invoice_status")
+}
+
+enum PaymentType {
+  RECEIVE @map("Receive")
+  PAY     @map("Pay")
+
+  @@map("payment_type")
+}
+
+enum PartyType {
+  CUSTOMER @map("Customer")
+  SUPPLIER @map("Supplier")
+
+  @@map("party_type")
+}
+
+enum InvoiceDoctype {
+  SALES_INVOICE    @map("Sales Invoice")
+  PURCHASE_INVOICE @map("Purchase Invoice")
+
+  @@map("invoice_doctype")
+}
+
+// ─────────────────────── 1. Auth & hệ thống ───────────────────────
+
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  email         String   @unique
+  password_hash String
+  full_name     String
+  enabled       Boolean  @default(true)
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @updatedAt @db.Timestamptz(6)
+  created_by    String?  @db.Uuid
+  updated_by    String?  @db.Uuid
+
+  roles          UserRole[]
+  refresh_tokens RefreshToken[]
+  notifications  Notification[]
+
+  @@map("user")
+}
+
+model UserRole {
+  user_id    String   @db.Uuid
+  role       Role
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([user_id, role])
+  @@index([role])
+  @@map("user_role")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  user_id    String    @db.Uuid
+  token_hash String    @unique
+  expires_at DateTime  @db.Timestamptz(6)
+  revoked_at DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at DateTime  @updatedAt @db.Timestamptz(6)
+  created_by String?   @db.Uuid
+  updated_by String?   @db.Uuid
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@map("refresh_token")
+}
+
+model Notification {
+  id          String           @id @default(uuid()) @db.Uuid
+  user_id     String           @db.Uuid
+  kind        NotificationKind
+  title       String
+  ref_doctype String?
+  ref_id      String?          @db.Uuid
+  is_read     Boolean          @default(false)
+  created_at  DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime         @updatedAt @db.Timestamptz(6)
+  created_by  String?          @db.Uuid
+  updated_by  String?          @db.Uuid
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, is_read])
+  @@map("notification")
+}
+
+/// Bộ đếm naming series dùng chung (PO-, PR-, PINV-, SO-, DN-, SINV-, PE-, STE-).
+model NamingSeries {
+  prefix  String @id
+  current Int    @default(0)
+
+  @@map("naming_series")
+}
+
+// ───────────────────────── 2. Master Data ─────────────────────────
+
+model ItemGroup {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @unique
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @updatedAt @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+  updated_by String?  @db.Uuid
+
+  items Item[]
+
+  @@map("item_group")
+}
+
+model Uom {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @unique
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @updatedAt @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+  updated_by String?  @db.Uuid
+
+  items Item[]
+
+  @@map("uom")
+}
+
+model Item {
+  id                    String   @id @default(uuid()) @db.Uuid
+  item_code             String   @unique
+  item_name             String
+  item_group_id         String   @db.Uuid
+  uom_id                String   @db.Uuid
+  is_stock_item         Boolean  @default(true)
+  min_qty               Decimal  @default(0) @db.Decimal(18, 3)
+  standard_buying_rate  Decimal  @default(0) @db.Decimal(18, 2)
+  standard_selling_rate Decimal  @default(0) @db.Decimal(18, 2)
+  disabled              Boolean  @default(false)
+  created_at            DateTime @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime @updatedAt @db.Timestamptz(6)
+  created_by            String?  @db.Uuid
+  updated_by            String?  @db.Uuid
+
+  item_group ItemGroup @relation(fields: [item_group_id], references: [id], onDelete: Restrict)
+  uom        Uom       @relation(fields: [uom_id], references: [id], onDelete: Restrict)
+
+  bins                   Bin[]
+  stock_ledger_entries   StockLedgerEntry[]
+  stock_entry_items      StockEntryItem[]
+  purchase_order_items   PurchaseOrderItem[]
+  purchase_receipt_items PurchaseReceiptItem[]
+  purchase_invoice_items PurchaseInvoiceItem[]
+  sales_order_items      SalesOrderItem[]
+  delivery_note_items    DeliveryNoteItem[]
+  sales_invoice_items    SalesInvoiceItem[]
+
+  @@index([item_group_id])
+  @@index([uom_id])
+  @@map("item")
+}
+
+model Warehouse {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @unique
+  disabled   Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @updatedAt @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+  updated_by String?  @db.Uuid
+
+  bins                   Bin[]
+  stock_ledger_entries   StockLedgerEntry[]
+  stock_entry_items_from StockEntryItem[]      @relation("StockEntryItemSource")
+  stock_entry_items_to   StockEntryItem[]      @relation("StockEntryItemTarget")
+  purchase_order_items   PurchaseOrderItem[]
+  purchase_receipt_items PurchaseReceiptItem[]
+  sales_order_items      SalesOrderItem[]
+  delivery_note_items    DeliveryNoteItem[]
+
+  @@map("warehouse")
+}
+
+model Customer {
+  id            String   @id @default(uuid()) @db.Uuid
+  customer_name String
+  phone         String?
+  email         String?
+  disabled      Boolean  @default(false)
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @updatedAt @db.Timestamptz(6)
+  created_by    String?  @db.Uuid
+  updated_by    String?  @db.Uuid
+
+  sales_orders   SalesOrder[]
+  delivery_notes DeliveryNote[]
+  sales_invoices SalesInvoice[]
+
+  @@map("customer")
+}
+
+model Supplier {
+  id            String   @id @default(uuid()) @db.Uuid
+  supplier_name String
+  phone         String?
+  email         String?
+  disabled      Boolean  @default(false)
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @updatedAt @db.Timestamptz(6)
+  created_by    String?  @db.Uuid
+  updated_by    String?  @db.Uuid
+
+  purchase_orders   PurchaseOrder[]
+  purchase_receipts PurchaseReceipt[]
+  purchase_invoices PurchaseInvoice[]
+
+  @@map("supplier")
+}
+
+// ─────────────────────────── 3. Stock ───────────────────────────
+
+/// Tồn theo (item, warehouse) — cache của sổ kho, lock FOR UPDATE khi ghi.
+model Bin {
+  id             String   @id @default(uuid()) @db.Uuid
+  item_id        String   @db.Uuid
+  warehouse_id   String   @db.Uuid
+  actual_qty     Decimal  @default(0) @db.Decimal(18, 3)
+  valuation_rate Decimal  @default(0) @db.Decimal(18, 6)
+  stock_value    Decimal  @default(0) @db.Decimal(18, 2)
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @updatedAt @db.Timestamptz(6)
+  created_by     String?  @db.Uuid
+  updated_by     String?  @db.Uuid
+
+  item      Item      @relation(fields: [item_id], references: [id], onDelete: Restrict)
+  warehouse Warehouse @relation(fields: [warehouse_id], references: [id], onDelete: Restrict)
+
+  @@unique([item_id, warehouse_id])
+  @@index([warehouse_id])
+  @@map("bin")
+}
+
+/// Sổ kho bất biến. voucher_* polymorphic (PR / DN / Stock Entry) — không FK.
+model StockLedgerEntry {
+  id                     String           @id @default(uuid()) @db.Uuid
+  item_id                String           @db.Uuid
+  warehouse_id           String           @db.Uuid
+  posting_datetime       DateTime         @db.Timestamptz(6)
+  actual_qty             Decimal          @db.Decimal(18, 3)
+  qty_after_transaction  Decimal          @db.Decimal(18, 3)
+  incoming_rate          Decimal          @default(0) @db.Decimal(18, 6)
+  valuation_rate         Decimal          @db.Decimal(18, 6)
+  stock_value_difference Decimal          @db.Decimal(18, 2)
+  voucher_type           StockVoucherType
+  voucher_id             String           @db.Uuid
+  voucher_detail_id      String           @db.Uuid
+  is_cancelled           Boolean          @default(false)
+  created_at             DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime         @updatedAt @db.Timestamptz(6)
+  created_by             String?          @db.Uuid
+  updated_by             String?          @db.Uuid
+
+  item      Item      @relation(fields: [item_id], references: [id], onDelete: Restrict)
+  warehouse Warehouse @relation(fields: [warehouse_id], references: [id], onDelete: Restrict)
+
+  @@index([item_id, warehouse_id, posting_datetime])
+  @@index([voucher_type, voucher_id])
+  @@index([voucher_detail_id])
+  @@index([warehouse_id])
+  @@map("stock_ledger_entry")
+}
+
+model StockEntry {
+  id               String         @id @default(uuid()) @db.Uuid
+  name             String         @unique
+  stock_entry_type StockEntryType
+  posting_date     DateTime       @db.Date
+  docstatus        Int            @default(0) @db.SmallInt
+  created_at       DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime       @updatedAt @db.Timestamptz(6)
+  created_by       String?        @db.Uuid
+  updated_by       String?        @db.Uuid
+
+  items StockEntryItem[]
+
+  @@index([docstatus])
+  @@map("stock_entry")
+}
+
+model StockEntryItem {
+  id             String   @id @default(uuid()) @db.Uuid
+  parent_id      String   @db.Uuid
+  idx            Int
+  item_id        String   @db.Uuid
+  s_warehouse_id String?  @db.Uuid
+  t_warehouse_id String?  @db.Uuid
+  qty            Decimal  @db.Decimal(18, 3)
+  basic_rate     Decimal  @default(0) @db.Decimal(18, 6)
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @updatedAt @db.Timestamptz(6)
+  created_by     String?  @db.Uuid
+  updated_by     String?  @db.Uuid
+
+  parent      StockEntry @relation(fields: [parent_id], references: [id], onDelete: Cascade)
+  item        Item       @relation(fields: [item_id], references: [id], onDelete: Restrict)
+  s_warehouse Warehouse? @relation("StockEntryItemSource", fields: [s_warehouse_id], references: [id], onDelete: Restrict)
+  t_warehouse Warehouse? @relation("StockEntryItemTarget", fields: [t_warehouse_id], references: [id], onDelete: Restrict)
+
+  @@unique([parent_id, idx])
+  @@index([item_id])
+  @@index([s_warehouse_id])
+  @@index([t_warehouse_id])
+  @@map("stock_entry_item")
+}
+
+// ─────────────────────────── 4. Buying ───────────────────────────
+
+model PurchaseOrder {
+  id            String              @id @default(uuid()) @db.Uuid
+  name          String              @unique
+  supplier_id   String              @db.Uuid
+  posting_date  DateTime            @db.Date
+  schedule_date DateTime?           @db.Date
+  grand_total   Decimal             @default(0) @db.Decimal(18, 2)
+  per_received  Decimal             @default(0) @db.Decimal(5, 2)
+  per_billed    Decimal             @default(0) @db.Decimal(5, 2)
+  status        PurchaseOrderStatus @default(DRAFT)
+  docstatus     Int                 @default(0) @db.SmallInt
+  created_at    DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime            @updatedAt @db.Timestamptz(6)
+  created_by    String?             @db.Uuid
+  updated_by    String?             @db.Uuid
+
+  supplier Supplier            @relation(fields: [supplier_id], references: [id], onDelete: Restrict)
+  items    PurchaseOrderItem[]
+
+  @@index([supplier_id])
+  @@index([status])
+  @@map("purchase_order")
+}
+
+model PurchaseOrderItem {
+  id           String   @id @default(uuid()) @db.Uuid
+  parent_id    String   @db.Uuid
+  idx          Int
+  item_id      String   @db.Uuid
+  warehouse_id String   @db.Uuid
+  qty          Decimal  @db.Decimal(18, 3)
+  rate         Decimal  @db.Decimal(18, 2)
+  amount       Decimal  @db.Decimal(18, 2)
+  received_qty Decimal  @default(0) @db.Decimal(18, 3)
+  billed_qty   Decimal  @default(0) @db.Decimal(18, 3)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @updatedAt @db.Timestamptz(6)
+  created_by   String?  @db.Uuid
+  updated_by   String?  @db.Uuid
+
+  parent    PurchaseOrder @relation(fields: [parent_id], references: [id], onDelete: Cascade)
+  item      Item          @relation(fields: [item_id], references: [id], onDelete: Restrict)
+  warehouse Warehouse     @relation(fields: [warehouse_id], references: [id], onDelete: Restrict)
+
+  receipt_items PurchaseReceiptItem[]
+  invoice_items PurchaseInvoiceItem[]
+
+  @@unique([parent_id, idx])
+  @@index([item_id])
+  @@index([warehouse_id])
+  @@map("purchase_order_item")
+}
+
+model PurchaseReceipt {
+  id             String   @id @default(uuid()) @db.Uuid
+  name           String   @unique
+  supplier_id    String   @db.Uuid
+  posting_date   DateTime @db.Date
+  is_return      Boolean  @default(false)
+  return_against String?  @db.Uuid
+  grand_total    Decimal  @default(0) @db.Decimal(18, 2)
+  status         String   @default("Draft")
+  docstatus      Int      @default(0) @db.SmallInt
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @updatedAt @db.Timestamptz(6)
+  created_by     String?  @db.Uuid
+  updated_by     String?  @db.Uuid
+
+  supplier           Supplier              @relation(fields: [supplier_id], references: [id], onDelete: Restrict)
+  return_against_doc PurchaseReceipt?      @relation("PurchaseReceiptReturn", fields: [return_against], references: [id], onDelete: Restrict)
+  returns            PurchaseReceipt[]     @relation("PurchaseReceiptReturn")
+  items              PurchaseReceiptItem[]
+
+  @@index([supplier_id])
+  @@index([return_against])
+  @@map("purchase_receipt")
+}
+
+model PurchaseReceiptItem {
+  id                     String   @id @default(uuid()) @db.Uuid
+  parent_id              String   @db.Uuid
+  idx                    Int
+  item_id                String   @db.Uuid
+  warehouse_id           String   @db.Uuid
+  qty                    Decimal  @db.Decimal(18, 3)
+  rate                   Decimal  @db.Decimal(18, 2)
+  amount                 Decimal  @default(0) @db.Decimal(18, 2)
+  purchase_order_item_id String?  @db.Uuid
+  return_against_item_id String?  @db.Uuid
+  returned_qty           Decimal  @default(0) @db.Decimal(18, 3)
+  created_at             DateTime @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime @updatedAt @db.Timestamptz(6)
+  created_by             String?  @db.Uuid
+  updated_by             String?  @db.Uuid
+
+  parent              PurchaseReceipt      @relation(fields: [parent_id], references: [id], onDelete: Cascade)
+  item                Item                 @relation(fields: [item_id], references: [id], onDelete: Restrict)
+  warehouse           Warehouse            @relation(fields: [warehouse_id], references: [id], onDelete: Restrict)
+  purchase_order_item PurchaseOrderItem?   @relation(fields: [purchase_order_item_id], references: [id], onDelete: Restrict)
+  return_against_item PurchaseReceiptItem? @relation("PurchaseReceiptItemReturn", fields: [return_against_item_id], references: [id], onDelete: Restrict)
+
+  return_items  PurchaseReceiptItem[] @relation("PurchaseReceiptItemReturn")
+  invoice_items PurchaseInvoiceItem[]
+
+  @@unique([parent_id, idx])
+  @@index([item_id])
+  @@index([warehouse_id])
+  @@index([purchase_order_item_id])
+  @@index([return_against_item_id])
+  @@map("purchase_receipt_item")
+}
+
+model PurchaseInvoice {
+  id                 String        @id @default(uuid()) @db.Uuid
+  name               String        @unique
+  supplier_id        String        @db.Uuid
+  posting_date       DateTime      @db.Date
+  due_date           DateTime?     @db.Date
+  grand_total        Decimal       @default(0) @db.Decimal(18, 2)
+  outstanding_amount Decimal       @default(0) @db.Decimal(18, 2)
+  status             InvoiceStatus @default(DRAFT)
+  docstatus          Int           @default(0) @db.SmallInt
+  created_at         DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime      @updatedAt @db.Timestamptz(6)
+  created_by         String?       @db.Uuid
+  updated_by         String?       @db.Uuid
+
+  supplier Supplier              @relation(fields: [supplier_id], references: [id], onDelete: Restrict)
+  items    PurchaseInvoiceItem[]
+
+  @@index([supplier_id])
+  @@index([status, due_date])
+  @@map("purchase_invoice")
+}
+
+model PurchaseInvoiceItem {
+  id                       String   @id @default(uuid()) @db.Uuid
+  parent_id                String   @db.Uuid
+  idx                      Int
+  item_id                  String   @db.Uuid
+  qty                      Decimal  @db.Decimal(18, 3)
+  rate                     Decimal  @db.Decimal(18, 2)
+  amount                   Decimal  @db.Decimal(18, 2)
+  purchase_order_item_id   String?  @db.Uuid
+  purchase_receipt_item_id String?  @db.Uuid
+  created_at               DateTime @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime @updatedAt @db.Timestamptz(6)
+  created_by               String?  @db.Uuid
+  updated_by               String?  @db.Uuid
+
+  parent                PurchaseInvoice      @relation(fields: [parent_id], references: [id], onDelete: Cascade)
+  item                  Item                 @relation(fields: [item_id], references: [id], onDelete: Restrict)
+  purchase_order_item   PurchaseOrderItem?   @relation(fields: [purchase_order_item_id], references: [id], onDelete: Restrict)
+  purchase_receipt_item PurchaseReceiptItem? @relation(fields: [purchase_receipt_item_id], references: [id], onDelete: Restrict)
+
+  @@unique([parent_id, idx])
+  @@index([item_id])
+  @@index([purchase_order_item_id])
+  @@index([purchase_receipt_item_id])
+  @@map("purchase_invoice_item")
+}
+
+// ─────────────────────────── 5. Selling ───────────────────────────
+
+model SalesOrder {
+  id            String           @id @default(uuid()) @db.Uuid
+  name          String           @unique
+  customer_id   String           @db.Uuid
+  posting_date  DateTime         @db.Date
+  delivery_date DateTime?        @db.Date
+  grand_total   Decimal          @default(0) @db.Decimal(18, 2)
+  per_delivered Decimal          @default(0) @db.Decimal(5, 2)
+  per_billed    Decimal          @default(0) @db.Decimal(5, 2)
+  status        SalesOrderStatus @default(DRAFT)
+  docstatus     Int              @default(0) @db.SmallInt
+  created_at    DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime         @updatedAt @db.Timestamptz(6)
+  created_by    String?          @db.Uuid
+  updated_by    String?          @db.Uuid
+
+  customer Customer         @relation(fields: [customer_id], references: [id], onDelete: Restrict)
+  items    SalesOrderItem[]
+
+  @@index([customer_id])
+  @@index([status])
+  @@map("sales_order")
+}
+
+model SalesOrderItem {
+  id            String   @id @default(uuid()) @db.Uuid
+  parent_id     String   @db.Uuid
+  idx           Int
+  item_id       String   @db.Uuid
+  warehouse_id  String   @db.Uuid
+  qty           Decimal  @db.Decimal(18, 3)
+  rate          Decimal  @db.Decimal(18, 2)
+  amount        Decimal  @db.Decimal(18, 2)
+  delivered_qty Decimal  @default(0) @db.Decimal(18, 3)
+  billed_qty    Decimal  @default(0) @db.Decimal(18, 3)
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @updatedAt @db.Timestamptz(6)
+  created_by    String?  @db.Uuid
+  updated_by    String?  @db.Uuid
+
+  parent    SalesOrder @relation(fields: [parent_id], references: [id], onDelete: Cascade)
+  item      Item       @relation(fields: [item_id], references: [id], onDelete: Restrict)
+  warehouse Warehouse  @relation(fields: [warehouse_id], references: [id], onDelete: Restrict)
+
+  delivery_items DeliveryNoteItem[]
+  invoice_items  SalesInvoiceItem[]
+
+  @@unique([parent_id, idx])
+  @@index([item_id])
+  @@index([warehouse_id])
+  @@map("sales_order_item")
+}
+
+model DeliveryNote {
+  id             String   @id @default(uuid()) @db.Uuid
+  name           String   @unique
+  customer_id    String   @db.Uuid
+  posting_date   DateTime @db.Date
+  is_return      Boolean  @default(false)
+  return_against String?  @db.Uuid
+  grand_total    Decimal  @default(0) @db.Decimal(18, 2)
+  status         String   @default("Draft")
+  docstatus      Int      @default(0) @db.SmallInt
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @updatedAt @db.Timestamptz(6)
+  created_by     String?  @db.Uuid
+  updated_by     String?  @db.Uuid
+
+  customer           Customer           @relation(fields: [customer_id], references: [id], onDelete: Restrict)
+  return_against_doc DeliveryNote?      @relation("DeliveryNoteReturn", fields: [return_against], references: [id], onDelete: Restrict)
+  returns            DeliveryNote[]     @relation("DeliveryNoteReturn")
+  items              DeliveryNoteItem[]
+
+  @@index([customer_id])
+  @@index([return_against])
+  @@map("delivery_note")
+}
+
+model DeliveryNoteItem {
+  id                     String   @id @default(uuid()) @db.Uuid
+  parent_id              String   @db.Uuid
+  idx                    Int
+  item_id                String   @db.Uuid
+  warehouse_id           String   @db.Uuid
+  qty                    Decimal  @db.Decimal(18, 3)
+  rate                   Decimal  @db.Decimal(18, 2)
+  amount                 Decimal  @default(0) @db.Decimal(18, 2)
+  sales_order_item_id    String?  @db.Uuid
+  return_against_item_id String?  @db.Uuid
+  returned_qty           Decimal  @default(0) @db.Decimal(18, 3)
+  created_at             DateTime @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime @updatedAt @db.Timestamptz(6)
+  created_by             String?  @db.Uuid
+  updated_by             String?  @db.Uuid
+
+  parent              DeliveryNote      @relation(fields: [parent_id], references: [id], onDelete: Cascade)
+  item                Item              @relation(fields: [item_id], references: [id], onDelete: Restrict)
+  warehouse           Warehouse         @relation(fields: [warehouse_id], references: [id], onDelete: Restrict)
+  sales_order_item    SalesOrderItem?   @relation(fields: [sales_order_item_id], references: [id], onDelete: Restrict)
+  return_against_item DeliveryNoteItem? @relation("DeliveryNoteItemReturn", fields: [return_against_item_id], references: [id], onDelete: Restrict)
+
+  return_items  DeliveryNoteItem[] @relation("DeliveryNoteItemReturn")
+  invoice_items SalesInvoiceItem[]
+
+  @@unique([parent_id, idx])
+  @@index([item_id])
+  @@index([warehouse_id])
+  @@index([sales_order_item_id])
+  @@index([return_against_item_id])
+  @@map("delivery_note_item")
+}
+
+model SalesInvoice {
+  id                 String        @id @default(uuid()) @db.Uuid
+  name               String        @unique
+  customer_id        String        @db.Uuid
+  posting_date       DateTime      @db.Date
+  due_date           DateTime?     @db.Date
+  grand_total        Decimal       @default(0) @db.Decimal(18, 2)
+  outstanding_amount Decimal       @default(0) @db.Decimal(18, 2)
+  status             InvoiceStatus @default(DRAFT)
+  docstatus          Int           @default(0) @db.SmallInt
+  created_at         DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime      @updatedAt @db.Timestamptz(6)
+  created_by         String?       @db.Uuid
+  updated_by         String?       @db.Uuid
+
+  customer Customer           @relation(fields: [customer_id], references: [id], onDelete: Restrict)
+  items    SalesInvoiceItem[]
+
+  @@index([customer_id])
+  @@index([status, due_date])
+  @@map("sales_invoice")
+}
+
+model SalesInvoiceItem {
+  id                    String   @id @default(uuid()) @db.Uuid
+  parent_id             String   @db.Uuid
+  idx                   Int
+  item_id               String   @db.Uuid
+  qty                   Decimal  @db.Decimal(18, 3)
+  rate                  Decimal  @db.Decimal(18, 2)
+  amount                Decimal  @db.Decimal(18, 2)
+  sales_order_item_id   String?  @db.Uuid
+  delivery_note_item_id String?  @db.Uuid
+  created_at            DateTime @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime @updatedAt @db.Timestamptz(6)
+  created_by            String?  @db.Uuid
+  updated_by            String?  @db.Uuid
+
+  parent             SalesInvoice      @relation(fields: [parent_id], references: [id], onDelete: Cascade)
+  item               Item              @relation(fields: [item_id], references: [id], onDelete: Restrict)
+  sales_order_item   SalesOrderItem?   @relation(fields: [sales_order_item_id], references: [id], onDelete: Restrict)
+  delivery_note_item DeliveryNoteItem? @relation(fields: [delivery_note_item_id], references: [id], onDelete: Restrict)
+
+  @@unique([parent_id, idx])
+  @@index([item_id])
+  @@index([sales_order_item_id])
+  @@index([delivery_note_item_id])
+  @@map("sales_invoice_item")
+}
+
+// ─────────────────────────── 6. Payment ───────────────────────────
+
+model ModeOfPayment {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @unique
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @updatedAt @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+  updated_by String?  @db.Uuid
+
+  payment_entries PaymentEntry[]
+
+  @@map("mode_of_payment")
+}
+
+/// 1 phiếu ↔ 1 hoá đơn. party_* và reference_* polymorphic — không FK.
+model PaymentEntry {
+  id                 String         @id @default(uuid()) @db.Uuid
+  name               String         @unique
+  posting_date       DateTime       @db.Date
+  payment_type       PaymentType
+  party_type         PartyType
+  party_id           String         @db.Uuid
+  reference_doctype  InvoiceDoctype
+  reference_id       String         @db.Uuid
+  mode_of_payment_id String         @db.Uuid
+  paid_amount        Decimal        @db.Decimal(18, 2)
+  reference_no       String?
+  docstatus          Int            @default(0) @db.SmallInt
+  created_at         DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime       @updatedAt @db.Timestamptz(6)
+  created_by         String?        @db.Uuid
+  updated_by         String?        @db.Uuid
+
+  mode_of_payment ModeOfPayment @relation(fields: [mode_of_payment_id], references: [id], onDelete: Restrict)
+
+  @@index([reference_doctype, reference_id])
+  @@index([party_type, party_id])
+  @@index([mode_of_payment_id])
+  @@map("payment_entry")
+}
