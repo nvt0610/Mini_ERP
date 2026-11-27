@@ -147,10 +147,16 @@ SO ──► DN (kho −) ──► SINV (phải thu +) ──► PE Receive (ph
 - Quyền: ghi = ADMIN, SALES; STOCK chỉ xem SO, DN; PURCHASE không vào.
 - Test: `backend/test/selling.e2e-spec.ts` (23 bài: SO, DN từng phần / vượt / thiếu tồn / sai khách / SO đóng, SINV, chặn cancel ngược chiều, khách trả hàng theo giá vốn lúc xuất, giao bù, 2 DN tranh tồn kho, bất biến).
 
-### 5.7 Payment *(làm sau – không chặn lõi)*
+### 5.7 Payment
 - `payment_type` Receive / Pay, 1 phiếu ↔ 1 hoá đơn, `paid_amount ≤ outstanding_amount`.
 - Submit → giảm `outstanding_amount` → Unpaid → Partly Paid → Paid. Cancel → cộng lại.
 - Khi chưa làm Payment: invoice dừng ở Unpaid/Overdue, vòng lõi vẫn chạy trọn.
+
+*Đã làm* (`backend/src/modules/payment`):
+- `/api/payment-entries`: Draft CRUD, `submit`, `cancel`. Client chỉ gửi hoá đơn (`reference_doctype`, `reference_id`), `mode_of_payment_id`, `paid_amount` (bỏ trống = trả hết), `reference_no`; **`payment_type`, `party_type`, `party_id` suy từ hoá đơn** nên không thể lệch nhau.
+- Submit: lock phiếu → lock hoá đơn → kiểm tra lại `paid_amount ≤ outstanding_amount` (2 phiếu song song chỉ 1 qua) → trừ outstanding, status Partly Paid / Paid (quá hạn còn nợ vẫn Overdue). Cancel cộng lại. Hoá đơn có phiếu submitted thì không cancel được.
+- Quyền: phiếu thu (Receive) = ADMIN, SALES; phiếu chi (Pay) = ADMIN, PURCHASE — danh sách chỉ hiện loại phiếu mình có quyền.
+- Test: `backend/test/payment.e2e-spec.ts` (14 bài, gồm 1 bài trọn vòng PO → PR → PINV → phiếu chi và SO → DN → SINV → phiếu thu).
 
 ### 5.8 Background Jobs & Notification
 - BullMQ: sau khi Bin đổi, tồn < `min_qty` → notification `STOCK_LOW`; hằng ngày đánh dấu invoice Overdue.
@@ -158,6 +164,8 @@ SO ──► DN (kho −) ──► SINV (phải thu +) ──► PE Receive (ph
 
 ### 5.9 Reports (PostgreSQL Views)
 Stock Balance (Bin), Stock Ledger (SLE), Sales/Purchase Register, Accounts Receivable/Payable (tuổi nợ 0–30, 31–60, >60).
+
+*Đã làm:* `GET /api/accounts/receivable` (ADMIN, SALES), `GET /api/accounts/payable` (ADMIN, PURCHASE) — còn nợ theo đối tác, nhóm 0–30 / 31–60 / >60 ngày tính từ hạn thanh toán (không có hạn thì từ ngày hoá đơn; hàm thuần `aging.ts` có unit test). `POST /api/accounts/refresh-overdue` (ADMIN) đánh dấu Overdue — sẽ do BullMQ chạy hằng ngày (5.8). Hiện là query trực tiếp; chuyển sang PostgreSQL View khi làm báo cáo cho Power BI.
 
 ## 6. Flow tổng
 ```

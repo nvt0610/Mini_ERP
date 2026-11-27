@@ -132,7 +132,7 @@ Draft link vào không chặn (nhưng nên báo để user xoá).
 - **Close / Reopen** PO/SO: hành động riêng, chỉ khi `docstatus = 1` và chưa `Completed`; `Closed` chặn tạo PR/DN/hoá đơn mới từ đơn đó. Reopen → `computeStatus()` lại.
 - PR/DN (`stock_doc_status`, dùng chung): chứng từ return → `Return`; chứng từ thường → `Return Issued` nếu `per_returned = 100`, ngược lại `Completed` nếu `per_billed = 100`, còn lại `To Bill`.
 - Hoá đơn (`invoice_status`), ưu tiên: `Paid` (outstanding = 0) > `Overdue` (outstanding > 0 và `due_date < today`, job BullMQ hằng ngày) > `Partly Paid` > `Unpaid`. Payment làm sau (Overview 5.7): khi chưa có PE, hoá đơn dừng ở Unpaid/Overdue.
-- Payment Entry: lock dòng hoá đơn (`FOR UPDATE`) rồi kiểm tra `paid_amount ≤ outstanding_amount`; submit trừ, cancel cộng lại `outstanding_amount` và tính lại status. `party_*`, `reference_*` là polymorphic → validate khớp loại (Receive ↔ Customer ↔ Sales Invoice, Pay ↔ Supplier ↔ Purchase Invoice).
+- Payment Entry: lock dòng hoá đơn (`FOR UPDATE`) rồi kiểm tra `paid_amount ≤ outstanding_amount`; submit trừ, cancel cộng lại `outstanding_amount` và tính lại status. `payment_type`, `party_type`, `party_id` **không nhận từ client** — suy từ hoá đơn (Sales Invoice → Receive/Customer, Purchase Invoice → Pay/Supplier), xem `src/modules/payment/invoice-ref.ts`. Lock phiếu trước, hoá đơn sau.
 - `amount = qty × rate`, `grand_total = Σ amount` — server tính lại mỗi lần lưu Draft, không nhận từ client.
 - Status là trường **dẫn xuất**: viết một hàm thuần `computeStatus(doc)` và unit test nó riêng.
 

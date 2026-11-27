@@ -134,3 +134,32 @@ Thông báo lỗi nghiệp vụ bằng tiếng Việt, nêu cụ thể chứng t
 ## 9. Không làm (đã cắt khỏi scope)
 
 Workflow duyệt, Amend, Role Profile, email/WebSocket, đa tiền tệ, thuế, GL, serial/batch, FIFO, UOM conversion, Price List — xem danh sách "Bỏ" ở Overview mục 4. Gặp yêu cầu chạm các phần này thì hỏi lại trước khi code.
+
+## 10. Bài học đã gặp (đọc trước khi code module mới)
+
+Lỗi thật đã mắc trong dự án — kiểm tra lại từng điểm khi viết code/test:
+
+| # | Bẫy | Cách đúng |
+|---|---|---|
+| 1 | `Decimal(0).isPositive()` = **true** (decimal.js coi 0 là dương) → `qty = 0` lọt validate | Luôn so sánh `gt(0)` / `lt(0)` / `isZero()`, không dùng `isPositive/isNegative` |
+| 2 | Prisma enum không có dấu cách → API trả `MATERIAL_RECEIPT` thay vì chữ ERPNext | Giá trị có dấu cách: cột text + CHECK + hằng số `erp-enums.ts` (mục 2) |
+| 3 | `@nestjs/config@12`, `@nestjs/jwt@12` là ESM cho Nest 12 → Jest không nạp được | Package `@nestjs/*` cùng major với `@nestjs/core` (đang là 11) |
+| 4 | File ngoài `src/` (vd. `prisma/seed.ts`) lọt vào build → output thành `dist/src/...`, `start:prod` hỏng | `tsconfig.build.json` exclude `prisma`, `test` |
+| 5 | Ngày nghiệp vụ tính theo UTC → chứng từ 0h–7h giờ VN mang ngày hôm trước | `businessToday()`, `businessDayStart()` (`src/common/time.ts`); test dùng `businessDateString()` |
+| 6 | `@updatedAt` không có default ở DB → SQL raw INSERT lỗi NOT NULL | SQL raw luôn set `updated_at = now()` |
+| 7 | Partial unique `stock_ledger_entry(... ) WHERE is_cancelled = false` → ghi SLE đảo ngược trước khi đánh dấu gốc sẽ vi phạm | Cancel: đánh `is_cancelled` bản gốc trước, SLE đảo ngược insert với `is_cancelled = true` |
+| 8 | Hai module có DTO cùng tên class (`ReturnItemDto`) → Swagger ghi đè schema | Tên class DTO/View là duy nhất toàn app (thêm tiền tố module: `SalesReturnItemDto`) |
+| 9 | Query DTO có giá trị default → Swagger báo **required** | `@ApiPropertyOptional` cho mọi field query tuỳ chọn |
+| 10 | JSDoc `/** */` trên method controller ghi đè `summary` của `@ApiOperation` (plugin introspectComments) | Comment trên method dùng `//`, mô tả đưa vào decorator |
+| 11 | `prisma migrate reset` bị Prisma chặn khi AI chạy, và xoá sạch DB | DB test: `npm run test:db:prepare` (migrate deploy) + `truncateAll()` trong test |
+| 12 | Test so thứ tự chuỗi có dấu ("Hà" vs "HCM") phụ thuộc collation Postgres | Dữ liệu test có thứ tự không mơ hồ (tiền tố số) |
+| 13 | Test đếm sai kỳ vọng (số SLE, số dòng) dù code đúng | Ghi chú phép tính ngay cạnh `expect` (vd. `// 2 nhập + 1 xuất = 3`) |
+| 14 | Ghi file lớn bằng heredoc bash dễ vỡ (ký tự `'`, `${}`) | Dùng tool Write cho file mới; sửa nhỏ dùng Edit / script Python có `assert count == 1` |
+| 15 | Docs lệch code sau khi đổi schema/quyết định | Mỗi module xong: cập nhật `MiniERP_Overview.md` (*Đã làm*), `MiniERP_Schema.md`, skill liên quan trong cùng commit |
+
+Quy trình mỗi module (đã chạy ổn cho Stock, Buying, Selling):
+1. Đọc docs + skill nghiệp vụ → viết hàm thuần (tính toán/status) kèm unit test trước.
+2. Service: transaction, `lockDoc`/`lockDocs` theo thứ tự chứng từ → nguồn → Bin; gom lỗi validate rồi trả 400 một lần.
+3. Controller + Swagger (`crud-docs.ts`, `doc-docs.ts`), view class cho response.
+4. E2E trên DB test: vòng đời, vượt số lượng, chặn cancel ngược chiều, đồng thời (`Promise.all`), bất biến, phân quyền từng role.
+5. Lint + build + toàn bộ test → cập nhật docs → commit.
