@@ -6,6 +6,7 @@ import { RequestContextMiddleware } from './common/context/request-context.middl
 import { AuthModule } from './modules/auth/auth.module';
 import { BuyingModule } from './modules/buying/buying.module';
 import { MasterModule } from './modules/master/master.module';
+import { SellingModule } from './modules/selling/selling.module';
 import { StockModule } from './modules/stock/stock.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -17,6 +18,7 @@ import { PrismaModule } from './prisma/prisma.module';
     MasterModule,
     StockModule,
     BuyingModule,
+    SellingModule,
   ],
   controllers: [AppController],
   providers: [AppService],

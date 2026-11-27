@@ -140,6 +140,13 @@ SO ──► DN (kho −) ──► SINV (phải thu +) ──► PE Receive (ph
 - SO: `per_delivered`, `per_billed` đủ → Completed. Luôn đi qua DN.
 - Sales Return: DN `is_return`, `return_against`, qty âm → nhập lại kho với giá vốn lúc xuất.
 
+*Đã làm* (`backend/src/modules/selling`, cùng khung với Buying):
+- `/api/sales-orders`: Draft CRUD (giá mặc định = giá bán chuẩn), `submit`, `cancel` (chặn nếu còn DN/SINV submitted), `close` / `reopen`.
+- `/api/delivery-notes`: Draft CRUD, `from-sales-order/:soId`, `submit` (xuất kho theo giá vốn bình quân, chặn âm kho, cộng `delivered_qty` dòng SO; chặn giao vượt / khác khách / SO đã đóng), `cancel`, `:id/make-return` (phiếu khách trả qty âm; submit **nhập lại kho theo giá vốn lúc xuất** lấy từ SLE xuất gốc, trừ `delivered_qty`, cộng `returned_qty`; huỷ phiếu trả bị chặn nếu đã giao bù).
+- `/api/sales-invoices`: Draft CRUD, `from-delivery-note/:dnId` (dòng giữ link DN + SO), `submit` (doanh thu, `outstanding_amount`, Unpaid/Overdue), `cancel` (chặn nếu có phiếu thu).
+- Quyền: ghi = ADMIN, SALES; STOCK chỉ xem SO, DN; PURCHASE không vào.
+- Test: `backend/test/selling.e2e-spec.ts` (23 bài: SO, DN từng phần / vượt / thiếu tồn / sai khách / SO đóng, SINV, chặn cancel ngược chiều, khách trả hàng theo giá vốn lúc xuất, giao bù, 2 DN tranh tồn kho, bất biến).
+
 ### 5.7 Payment *(làm sau – không chặn lõi)*
 - `payment_type` Receive / Pay, 1 phiếu ↔ 1 hoá đơn, `paid_amount ≤ outstanding_amount`.
 - Submit → giảm `outstanding_amount` → Unpaid → Partly Paid → Paid. Cancel → cộng lại.
