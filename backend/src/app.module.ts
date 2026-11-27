@@ -5,6 +5,7 @@ import { AppService } from './app.service';
 import { RequestContextMiddleware } from './common/context/request-context.middleware';
 import { AuthModule } from './modules/auth/auth.module';
 import { MasterModule } from './modules/master/master.module';
+import { StockModule } from './modules/stock/stock.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
@@ -13,6 +14,7 @@ import { PrismaModule } from './prisma/prisma.module';
     PrismaModule,
     AuthModule,
     MasterModule,
+    StockModule,
   ],
   controllers: [AppController],
   providers: [AppService],

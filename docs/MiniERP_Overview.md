@@ -93,6 +93,15 @@ Item (`item_code`, group, uom, `is_stock_item`, `min_qty`, giá chuẩn), Item G
 - Cancel: SLE gốc `is_cancelled = true` + ghi SLE đảo ngược + cập nhật Bin, **cùng transaction** với `docstatus = 2`.
 - Stock Entry: Material Receipt (→ t_warehouse), Material Issue (s_warehouse →), Material Transfer (s → t).
 
+*Đã làm* (`backend/src/modules/stock`, `backend/src/common/document`):
+- Document core: `nextDocName()` cấp số nguyên tử, `lockDoc()` khoá header, `assertDocStatus()`.
+- `StockLedgerService.post/cancel` (PR, DN sẽ dùng lại): lock Bin theo thứ tự cố định, Moving Average (`valuation.ts`, hàm thuần có unit test), chặn tồn âm kèm thông báo item/kho, cancel đánh dấu SLE gốc rồi ghi SLE đảo ngược.
+- Stock Entry (`/api/stock-entries`, ADMIN/STOCK): tạo/sửa (PUT thay toàn bộ)/xoá Draft, `POST /:id/submit`, `POST /:id/cancel`. Receipt bỏ trống giá → giá mua chuẩn; Issue/Transfer ghi lại giá vốn thực tế vào `basic_rate` khi submit; Transfer nhập kho đích đúng giá vừa xuất. Kiểm tra lại item/kho lúc submit (có thể đã bị disable).
+- Báo cáo: `GET /api/stock/balance` (mọi role), `GET /api/stock/ledger` (ADMIN, STOCK; ẩn SLE đã huỷ; lọc item/kho/chứng từ/ngày).
+- Đã chạy thử trên server thật (DB test): giá bình quân, xuất vượt tồn, 2 lệnh xuất song song, huỷ, bất biến Bin = Σ SLE.
+- Test: `valuation.spec.ts`, `stock-entry.rules.spec.ts` (unit) và `backend/test/stock.e2e-spec.ts` (vòng đời, giá vốn, tồn âm, đồng thời, chống deadlock, cancel, báo cáo, phân quyền).
+- Chưa có: thông báo `STOCK_LOW` (chờ BullMQ, Overview 5.8).
+
 ### 5.5 Buying – Procure to Pay
 ```
 PO ──► PR (kho +) ──► PINV (phải trả +) ──► PE Pay (phải trả −)
