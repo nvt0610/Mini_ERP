@@ -75,7 +75,10 @@ Mỗi DocType một thư mục con: `<doctype>.module.ts`, `.controller.ts`, `.s
 ## 4. Auth & phân quyền
 
 - JWT access token ngắn hạn + refresh token lưu **hash** trong `refresh_token`, revoke bằng `revoked_at` (Overview 5.1). Chi tiết bảo mật token xem skill `auth-implementation-patterns`.
-- `JwtAuthGuard` global; route public đánh `@Public()` (login, refresh, health).
+- Đã có (`src/common/auth`, `src/modules/auth`): `JwtAuthGuard` + `RolesGuard` global (đăng ký `APP_GUARD` trong `AuthModule`); route public đánh `@Public()` (login, refresh, logout, health). Module mới chỉ cần `@Roles(...)`, không tự viết guard.
+- Audit: `RequestContext.userId` (AsyncLocalStorage, `src/common/context`) — dùng cho `created_by/updated_by`.
+- Cấu hình app (prefix `api`, `ValidationPipe`, `PrismaExceptionFilter`) nằm ở `src/setup-app.ts`.
+- Package `@nestjs/*` phải cùng major với Nest đang dùng (11): `@nestjs/config@4`, `@nestjs/jwt@11`. Bản 12 là ESM-only, Jest không nạp được.
 - `@Roles('PURCHASE')` + `RolesGuard`; ADMIN luôn qua. Không làm Role Permission theo DocType. Role nào được gì: tra `docs/MiniERP_Roles.md` — không tự suy.
 - 1 user nhiều role: bảng `user_role (user_id, role)`, access token mang `roles[]`, `@CurrentUser()` trả `{ id, roles }`. `@Roles(a, b)` = có ít nhất 1 role khớp.
 
@@ -107,7 +110,11 @@ Thông báo lỗi nghiệp vụ bằng tiếng Việt, nêu cụ thể chứng t
 ## 8. Test
 
 - Unit: `src/**/*.spec.ts` cạnh file (Jest `rootDir: src`). Tách logic tính toán (giá vốn, status, per_*, tổng tiền) thành hàm thuần để test không cần DB. Mock `PrismaService` chỉ cho service đơn giản.
-- E2E: `test/*.e2e-spec.ts` (`npm run test:e2e`), Supertest gọi app thật + Postgres thật (DB test riêng, `DATABASE_URL` trỏ `mini_erp_test`). Reset dữ liệu giữa các file bằng `TRUNCATE ... RESTART IDENTITY CASCADE`, không `prisma migrate reset` trong test.
+- E2E: `test/*.e2e-spec.ts` (`npm run test:e2e`, chạy tuần tự), Supertest gọi app thật + Postgres thật.
+  - DB test: `mini_erp_test` (tên DB dev + `_test`, hoặc `TEST_DATABASE_URL`). `test/setup-env.ts` tự trỏ `DATABASE_URL` sang đó — không bao giờ chạm DB dev.
+  - Tạo/cập nhật DB test: `npm run test:db:prepare` (`prisma migrate deploy`, không xoá dữ liệu).
+  - Dựng app bằng `createTestApp()` trong `test/utils/test-app.ts` (dùng chung `setupApp()` với `main.ts`); dọn dữ liệu bằng `truncateAll(prisma)` trong `beforeEach`; tạo user bằng `createUser()`.
+  - Không dùng `prisma migrate reset` (Prisma chặn khi AI chạy, và xoá sạch DB).
 - Mọi thứ liên quan transaction, lock, đồng thời → bắt buộc e2e trên DB thật.
 - Trước khi báo xong: `npm run lint`, `npm run build`, `npm test`, và `npm run test:e2e` nếu có đụng tới DB.
 

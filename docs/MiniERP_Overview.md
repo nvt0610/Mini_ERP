@@ -51,6 +51,24 @@
 ### 5.1 Auth
 Login JWT + refresh token (lưu hash, revoke được). Guard theo danh sách role của user (`user_role`). Ma trận quyền 4 role: `MiniERP_Roles.md`.
 
+*Đã làm* (`backend/src/modules/auth`):
+
+| Endpoint | Ai gọi | Việc |
+|---|---|---|
+| `POST /api/auth/login` | public | Email + mật khẩu → access token (JWT HS256, 15 phút) + refresh token (ngẫu nhiên, 7 ngày) + user |
+| `POST /api/auth/refresh` | public | Đổi refresh token lấy cặp mới (xoay vòng). Dùng lại token đã xoay → thu hồi mọi phiên của user |
+| `POST /api/auth/logout` | public | Thu hồi refresh token |
+| `GET /api/auth/me` | đã đăng nhập | User hiện tại + roles |
+| `POST /api/auth/change-password` | đã đăng nhập | Đổi mật khẩu, thu hồi mọi phiên |
+| `GET/POST /api/users`, `GET/PATCH /api/users/:id` | ADMIN | Xem, tạo, sửa tên / bật-tắt / gán role |
+| `PUT /api/users/:id/password` | ADMIN | Đặt lại mật khẩu, thu hồi mọi phiên |
+
+- Mật khẩu băm scrypt (có sẵn trong Node); refresh token chỉ lưu SHA-256. Sai email hay sai mật khẩu đều trả cùng một lỗi 401.
+- Tắt user, đổi role, đổi mật khẩu → thu hồi refresh token của user đó. Access token cũ còn hiệu lực tới khi hết 15 phút.
+- Luôn còn ít nhất 1 ADMIN đang hoạt động (khoá dòng khi sửa, an toàn khi 2 request song song).
+- ADMIN đầu tiên: `npm run prisma:seed` (đọc `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` trong `.env`).
+- Chưa làm: giới hạn số lần đăng nhập sai (rate limit).
+
 ### 5.2 Document Core (mọi chứng từ)
 - Draft: sửa/xoá được, chưa tác động gì. Submit: khoá + chạy nghiệp vụ trong 1 transaction. Cancel: đảo ngược tác động.
 - Không cho cancel nếu chứng từ sau còn link (vd. PR đã có PINV, DN đã có return).
