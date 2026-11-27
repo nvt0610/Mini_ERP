@@ -5,6 +5,10 @@ const normalizeEmail = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
 
 export class LoginDto {
+  /**
+   * Không phân biệt hoa thường
+   * @example admin@minierp.local
+   */
   @Transform(normalizeEmail)
   @IsEmail()
   email!: string;
@@ -16,6 +20,7 @@ export class LoginDto {
 }
 
 export class RefreshTokenDto {
+  /** refresh_token nhận được khi đăng nhập hoặc refresh */
   @IsString()
   @MinLength(20)
   @MaxLength(200)
@@ -27,6 +32,7 @@ export class ChangePasswordDto {
   @MaxLength(128)
   current_password!: string;
 
+  /** Tối thiểu 8 ký tự */
   @IsString()
   @MinLength(8)
   @MaxLength(128)

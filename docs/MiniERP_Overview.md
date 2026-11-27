@@ -69,6 +69,8 @@ Login JWT + refresh token (lưu hash, revoke được). Guard theo danh sách ro
 - ADMIN đầu tiên: `npm run prisma:seed` (đọc `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` trong `.env`).
 - Chưa làm: giới hạn số lần đăng nhập sai (rate limit).
 
+**Swagger (tài liệu + thử API):** chạy `npm run start:dev` rồi mở `http://localhost:3000/api/docs`. Login → copy `access_token` → bấm **Authorize**. OpenAPI JSON ở `/api/docs-json` (dùng sinh client TypeScript cho FE). Tắt khi `NODE_ENV=production` hoặc `SWAGGER_ENABLED=false`.
+
 ### 5.2 Document Core (mọi chứng từ)
 - Draft: sửa/xoá được, chưa tác động gì. Submit: khoá + chạy nghiệp vụ trong 1 transaction. Cancel: đảo ngược tác động.
 - Không cho cancel nếu chứng từ sau còn link (vd. PR đã có PINV, DN đã có return).

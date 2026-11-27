@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Prisma, Role } from '@prisma/client';
 
 /** Field user trả ra API — không bao giờ có password_hash. */
@@ -13,14 +14,32 @@ export const userSelect = {
 
 type UserRow = Prisma.UserGetPayload<{ select: typeof userSelect }>;
 
-export interface UserView {
-  id: string;
-  email: string;
-  full_name: string;
-  enabled: boolean;
-  roles: Role[];
-  created_at: Date;
-  updated_at: Date;
+/** User trả ra API. */
+export class UserView {
+  /** @example 3f2b8c1e-5a4d-4e7b-9c2a-1d6f0e8b7a90 */
+  id!: string;
+
+  /** @example kho@minierp.local */
+  email!: string;
+
+  /** @example Nguyễn Văn A */
+  full_name!: string;
+
+  /** false = đã bị khoá, không đăng nhập được */
+  enabled!: boolean;
+
+  @ApiProperty({
+    enum: Role,
+    enumName: 'Role',
+    isArray: true,
+    example: [Role.STOCK, Role.PURCHASE],
+    description: 'Một user có thể có nhiều role (docs/MiniERP_Roles.md)',
+  })
+  roles!: Role[];
+
+  created_at!: Date;
+
+  updated_at!: Date;
 }
 
 /** Chỉ chép đúng field công khai — row có thêm password_hash cũng không lọt ra ngoài. */

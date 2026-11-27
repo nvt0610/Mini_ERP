@@ -6,18 +6,9 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AUTH_CONFIG } from './auth.config';
 import type { AuthConfig } from './auth.config';
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from './password';
-import { toUserView, userSelect, UserView } from './user.view';
-
-export interface TokenPair {
-  access_token: string;
-  access_token_expires_in: number;
-  refresh_token: string;
-  refresh_token_expires_at: Date;
-}
-
-export interface LoginResult extends TokenPair {
-  user: UserView;
-}
+import type { LoginResult, TokenPair } from './dto/auth-response.dto';
+import { toUserView, userSelect } from './user.view';
+import type { UserView } from './user.view';
 
 const INVALID_LOGIN = 'Email hoặc mật khẩu không đúng';
 const INVALID_REFRESH = 'Refresh token không hợp lệ hoặc đã hết hạn';

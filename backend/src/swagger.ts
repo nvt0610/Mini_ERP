@@ -1,0 +1,44 @@
+import { INestApplication } from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+
+export const SWAGGER_PATH = 'api/docs';
+
+/**
+ * Swagger UI tại /api/docs, OpenAPI JSON tại /api/docs-json (dùng để sinh client cho FE).
+ * Mặc định bật; tắt khi NODE_ENV=production hoặc SWAGGER_ENABLED=false.
+ */
+export function swaggerEnabled(): boolean {
+  return (
+    process.env.NODE_ENV !== 'production' &&
+    process.env.SWAGGER_ENABLED !== 'false'
+  );
+}
+
+export function setupSwagger(app: INestApplication): void {
+  const config = new DocumentBuilder()
+    .setTitle('Mini ERP API')
+    .setDescription(
+      [
+        'API Mini ERP (kho & bán hàng, mô phỏng lõi ERPNext).',
+        '',
+        'Cách thử route cần đăng nhập:',
+        '1. Gọi `POST /api/auth/login` → copy `access_token`.',
+        '2. Bấm **Authorize** (góc phải) → dán token → Authorize.',
+        '',
+        'Phân quyền theo role: xem docs/MiniERP_Roles.md.',
+      ].join('\n'),
+    )
+    .setVersion('0.1.0')
+    .addBearerAuth(
+      { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      'access-token',
+    )
+    .build();
+
+  const document = SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup(SWAGGER_PATH, app, document, {
+    jsonDocumentUrl: `${SWAGGER_PATH}-json`,
+    swaggerOptions: { persistAuthorization: true },
+    customSiteTitle: 'Mini ERP API',
+  });
+}

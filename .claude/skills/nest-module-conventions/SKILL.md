@@ -72,6 +72,16 @@ Mỗi DocType một thư mục con: `<doctype>.module.ts`, `.controller.ts`, `.s
 - Controller mỏng: chỉ map HTTP ↔ service. Không gọi `prisma` trong controller.
 - Danh sách: `?page=1&page_size=20` (tối đa 100), sắp mặc định `created_at desc`, trả `{ data, total, page, page_size }`. Bộ lọc dùng tên field ERPNext (`?docstatus=1&supplier_id=...`).
 
+## 3b. Swagger (bắt buộc cho mọi endpoint mới)
+
+- Đã cấu hình: `src/swagger.ts` (UI `/api/docs`, JSON `/api/docs-json`, bearer scheme tên `access-token`), CLI plugin `@nestjs/swagger` trong `nest-cli.json` (đọc `class-validator` + JSDoc của class trong file `*.dto.ts` / `*.view.ts`).
+- Controller: `@ApiTags('<Nhóm>')`; route cần đăng nhập thêm `@ApiBearerAuth('access-token')`; mỗi route có `@ApiOperation({ summary })` tiếng Việt và response chính (`@ApiOkResponse({ type })`, `@ApiCreatedResponse`, `@ApiNoContentResponse`) + lỗi nghiệp vụ hay gặp (`@ApiConflictResponse({ type: ErrorResponse })`, 404...).
+- Response phải là **class** (interface không có metadata) đặt trong `*.dto.ts` / `*.view.ts`; mô tả + ví dụ bằng JSDoc `/** mô tả 
+ @example ... */` ngay trên field.
+- Enum Prisma (`Role`, status...) khai báo tay: `@ApiProperty({ enum: X, enumName: 'X', isArray? })` — plugin không tự suy được.
+- Query DTO có default → `@ApiPropertyOptional` (nếu không Swagger báo là bắt buộc).
+- Plugin chỉ chạy qua `nest build` / `nest start`; Jest không cần.
+
 ## 4. Auth & phân quyền
 
 - JWT access token ngắn hạn + refresh token lưu **hash** trong `refresh_token`, revoke bằng `revoked_at` (Overview 5.1). Chi tiết bảo mật token xem skill `auth-implementation-patterns`.

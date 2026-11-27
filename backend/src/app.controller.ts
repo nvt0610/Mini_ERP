@@ -1,7 +1,9 @@
 import { Controller, Get } from '@nestjs/common';
+import { ApiExcludeController } from '@nestjs/swagger';
 import { Public } from './common/auth/public.decorator';
 import { AppService } from './app.service';
 
+@ApiExcludeController()
 @Public()
 @Controller()
 export class AppController {
