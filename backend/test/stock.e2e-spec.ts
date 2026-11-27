@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { PrismaClient, Role } from '@prisma/client';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { businessDateString } from '../src/common/time';
 import { createTestApp, createUser, truncateAll } from './utils/test-app';
 
 const PASSWORD = 'mat-khau-test-123';
@@ -62,11 +63,11 @@ describe('Stock (e2e)', () => {
     return res.body as Entry;
   };
   const receipt = (wh: string, qty: number | string, rate?: number | string) =>
-    post('MATERIAL_RECEIPT', [
+    post('Material Receipt', [
       { item_id: itemId, t_warehouse_id: wh, qty, basic_rate: rate },
     ]);
   const issue = (wh: string, qty: number | string) =>
-    post('MATERIAL_ISSUE', [{ item_id: itemId, s_warehouse_id: wh, qty }]);
+    post('Material Issue', [{ item_id: itemId, s_warehouse_id: wh, qty }]);
 
   const bin = async (wh: string) => {
     const res = await http()
@@ -129,21 +130,22 @@ describe('Stock (e2e)', () => {
 
   describe('vòng đời chứng từ', () => {
     it('Draft cấp số STE-0001, STE-0002… và chưa đổi tồn', async () => {
-      const e1 = await createEntry('MATERIAL_RECEIPT', [
+      const e1 = await createEntry('Material Receipt', [
         { item_id: itemId, t_warehouse_id: A, qty: 10, basic_rate: 100 },
       ]);
-      const e2 = await createEntry('MATERIAL_RECEIPT', [
+      const e2 = await createEntry('Material Receipt', [
         { item_id: itemId, t_warehouse_id: A, qty: 1 },
       ]);
       expect([e1.name, e2.name]).toEqual(['STE-0001', 'STE-0002']);
       expect(e1.docstatus).toBe(0);
+      expect(e1.stock_entry_type).toBe('Material Receipt');
       expect(await bin(A)).toBeUndefined();
     });
 
     it('10 Draft tạo song song → 10 số khác nhau', async () => {
       const entries = await Promise.all(
         Array.from({ length: 10 }, () =>
-          createEntry('MATERIAL_RECEIPT', [
+          createEntry('Material Receipt', [
             { item_id: itemId, t_warehouse_id: A, qty: 1 },
           ]),
         ),
@@ -152,14 +154,14 @@ describe('Stock (e2e)', () => {
     });
 
     it('sửa (PUT) và xoá được Draft', async () => {
-      const e = await createEntry('MATERIAL_RECEIPT', [
+      const e = await createEntry('Material Receipt', [
         { item_id: itemId, t_warehouse_id: A, qty: 1 },
       ]);
       const res = await http()
         .put(`/api/stock-entries/${e.id}`)
         .set(as(Role.STOCK))
         .send({
-          stock_entry_type: 'MATERIAL_TRANSFER',
+          stock_entry_type: 'Material Transfer',
           items: [
             { item_id: itemId, s_warehouse_id: A, t_warehouse_id: B, qty: 2 },
           ],
@@ -167,7 +169,7 @@ describe('Stock (e2e)', () => {
         .expect(200);
       expect(res.body).toMatchObject({
         name: e.name,
-        stock_entry_type: 'MATERIAL_TRANSFER',
+        stock_entry_type: 'Material Transfer',
         items: [{ qty: '2' }],
       });
       await http()
@@ -183,7 +185,7 @@ describe('Stock (e2e)', () => {
     it('đã submit: không sửa, không xoá, không submit lại; cancel 2 lần → 409', async () => {
       const e = await receipt(A, 5, 100);
       const body = {
-        stock_entry_type: 'MATERIAL_RECEIPT',
+        stock_entry_type: 'Material Receipt',
         items: [{ item_id: itemId, t_warehouse_id: A, qty: 1 }],
       };
       await http()
@@ -201,7 +203,7 @@ describe('Stock (e2e)', () => {
     });
 
     it('cancel Draft → 409', async () => {
-      const e = await createEntry('MATERIAL_RECEIPT', [
+      const e = await createEntry('Material Receipt', [
         { item_id: itemId, t_warehouse_id: A, qty: 1 },
       ]);
       await cancel(e.id).expect(409);
@@ -247,7 +249,7 @@ describe('Stock (e2e)', () => {
       await receipt(A, 10, 100);
       await receipt(A, 10, 200);
       await receipt(B, 10, 300);
-      const t = await post('MATERIAL_TRANSFER', [
+      const t = await post('Material Transfer', [
         { item_id: itemId, s_warehouse_id: A, t_warehouse_id: B, qty: 10 },
       ]);
       expect(t.items[0].basic_rate).toBe('150');
@@ -264,7 +266,7 @@ describe('Stock (e2e)', () => {
   describe('chặn tồn âm & đồng thời', () => {
     it('xuất vượt tồn → 400 nêu item/kho; Draft giữ nguyên; không có SLE nào', async () => {
       await receipt(A, 5, 100);
-      const e = await createEntry('MATERIAL_ISSUE', [
+      const e = await createEntry('Material Issue', [
         { item_id: itemId, s_warehouse_id: A, qty: 6 },
       ]);
       const res = await submit(e.id).expect(400);
@@ -283,7 +285,7 @@ describe('Stock (e2e)', () => {
 
     it('nhiều dòng: dòng sau lỗi → dòng trước cũng không được ghi (1 transaction)', async () => {
       await receipt(A, 5, 100);
-      const e = await createEntry('MATERIAL_ISSUE', [
+      const e = await createEntry('Material Issue', [
         { item_id: itemId, s_warehouse_id: A, qty: 3 },
         { item_id: itemId, s_warehouse_id: A, qty: 3 },
       ]);
@@ -294,10 +296,10 @@ describe('Stock (e2e)', () => {
     it('2 lệnh xuất song song (7 + 7, tồn 10) → đúng 1 thành công, tồn 3', async () => {
       await receipt(A, 10, 100);
       const [e1, e2] = await Promise.all([
-        createEntry('MATERIAL_ISSUE', [
+        createEntry('Material Issue', [
           { item_id: itemId, s_warehouse_id: A, qty: 7 },
         ]),
-        createEntry('MATERIAL_ISSUE', [
+        createEntry('Material Issue', [
           { item_id: itemId, s_warehouse_id: A, qty: 7 },
         ]),
       ]);
@@ -310,10 +312,10 @@ describe('Stock (e2e)', () => {
       await receipt(A, 10, 100);
       await receipt(B, 10, 100);
       const [e1, e2] = await Promise.all([
-        createEntry('MATERIAL_TRANSFER', [
+        createEntry('Material Transfer', [
           { item_id: itemId, s_warehouse_id: A, t_warehouse_id: B, qty: 3 },
         ]),
-        createEntry('MATERIAL_TRANSFER', [
+        createEntry('Material Transfer', [
           { item_id: itemId, s_warehouse_id: B, t_warehouse_id: A, qty: 4 },
         ]),
       ]);
@@ -345,7 +347,7 @@ describe('Stock (e2e)', () => {
 
     it('cancel transfer → cả 2 kho về như cũ', async () => {
       await receipt(A, 10, 100);
-      const t = await post('MATERIAL_TRANSFER', [
+      const t = await post('Material Transfer', [
         { item_id: itemId, s_warehouse_id: A, t_warehouse_id: B, qty: 4 },
       ]);
       await cancel(t.id).expect(200);
@@ -376,7 +378,7 @@ describe('Stock (e2e)', () => {
     it('Bin = Σ SLE còn hiệu lực; ledger ẩn SLE đã huỷ', async () => {
       await receipt(A, 10, 100);
       await issue(A, 2);
-      await post('MATERIAL_TRANSFER', [
+      await post('Material Transfer', [
         { item_id: itemId, s_warehouse_id: A, t_warehouse_id: B, qty: 3 },
       ]);
       const cancelled = await receipt(B, 4, 120);
@@ -408,7 +410,7 @@ describe('Stock (e2e)', () => {
         .set(as(Role.STOCK));
       expect((byVoucher.body as { total: number }).total).toBe(1);
 
-      const today = new Date().toISOString().slice(0, 10);
+      const today = businessDateString(); // ngày theo giờ VN, giống server
       const byDate = await http()
         .get(`/api/stock/ledger?from_date=2000-01-01&to_date=${today}`)
         .set(as(Role.STOCK));
@@ -432,7 +434,7 @@ describe('Stock (e2e)', () => {
         .post('/api/stock-entries')
         .set(as(Role.STOCK))
         .send({
-          stock_entry_type: 'MATERIAL_TRANSFER',
+          stock_entry_type: 'Material Transfer',
           items: [
             {
               item_id: serviceItemId,
@@ -447,9 +449,9 @@ describe('Stock (e2e)', () => {
     });
 
     it.each([
-      ['MATERIAL_RECEIPT', { s_warehouse_id: 'A' }],
-      ['MATERIAL_ISSUE', { t_warehouse_id: 'B' }],
-      ['MATERIAL_TRANSFER', { s_warehouse_id: 'A' }],
+      ['Material Receipt', { s_warehouse_id: 'A' }],
+      ['Material Issue', { t_warehouse_id: 'B' }],
+      ['Material Transfer', { s_warehouse_id: 'A' }],
     ])('%s sai kho → 400', async (type, wh) => {
       const line = Object.fromEntries(
         Object.entries(wh).map(([k, v]) => [k, v === 'A' ? A : B]),
@@ -467,7 +469,7 @@ describe('Stock (e2e)', () => {
     it('items rỗng, loại sai, ngày sai → 400', async () => {
       const send = (body: Body) =>
         http().post('/api/stock-entries').set(as(Role.STOCK)).send(body);
-      await send({ stock_entry_type: 'MATERIAL_RECEIPT', items: [] }).expect(
+      await send({ stock_entry_type: 'Material Receipt', items: [] }).expect(
         400,
       );
       await send({
@@ -475,14 +477,14 @@ describe('Stock (e2e)', () => {
         items: [{ item_id: itemId, t_warehouse_id: A, qty: 1 }],
       }).expect(400);
       await send({
-        stock_entry_type: 'MATERIAL_RECEIPT',
+        stock_entry_type: 'Material Receipt',
         posting_date: '27/11/2026',
         items: [{ item_id: itemId, t_warehouse_id: A, qty: 1 }],
       }).expect(400);
     });
 
     it('item/kho bị disable sau khi lưu Draft → submit 400', async () => {
-      const e = await createEntry('MATERIAL_RECEIPT', [
+      const e = await createEntry('Material Receipt', [
         { item_id: itemId, t_warehouse_id: A, qty: 1 },
       ]);
       await prisma.warehouse.update({
@@ -498,7 +500,7 @@ describe('Stock (e2e)', () => {
         await http()
           .post('/api/stock-entries')
           .set(as(role))
-          .send({ stock_entry_type: 'MATERIAL_RECEIPT', items: [] })
+          .send({ stock_entry_type: 'Material Receipt', items: [] })
           .expect(403);
         await http().get('/api/stock/ledger').set(as(role)).expect(403);
         await http().get('/api/stock/balance').set(as(role)).expect(200);

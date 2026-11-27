@@ -1,4 +1,4 @@
-import { StockEntryType } from '@prisma/client';
+import { StockEntryType } from '../../../common/erp-enums';
 import { checkWarehouses } from './stock-entry.rules';
 
 const { MATERIAL_RECEIPT, MATERIAL_ISSUE, MATERIAL_TRANSFER } = StockEntryType;

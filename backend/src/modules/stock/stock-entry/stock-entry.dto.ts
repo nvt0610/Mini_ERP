@@ -1,12 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { StockEntryType } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
-  IsDateString,
-  IsEnum,
   IsIn,
   IsOptional,
   IsString,
@@ -15,6 +12,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { StockEntryType, values } from '../../../common/erp-enums';
 import { IsDecimalString, IsQty } from '../../../common/validation/decimal';
 
 export class StockEntryItemDto {
@@ -51,21 +49,13 @@ export class StockEntryItemDto {
 /** Dùng cho cả tạo mới và sửa Draft (PUT thay toàn bộ). */
 export class StockEntryDto {
   @ApiProperty({
-    enum: StockEntryType,
+    enum: values(StockEntryType),
     enumName: 'StockEntryType',
     description:
-      'MATERIAL_RECEIPT: nhập (tồn đầu kỳ, nhập khác) · MATERIAL_ISSUE: xuất (huỷ, dùng nội bộ) · MATERIAL_TRANSFER: chuyển kho',
+      'Material Receipt: nhập (tồn đầu kỳ, nhập khác) · Material Issue: xuất (huỷ, dùng nội bộ) · Material Transfer: chuyển kho',
   })
-  @IsEnum(StockEntryType)
+  @IsIn(values(StockEntryType))
   stock_entry_type!: StockEntryType;
-
-  /**
-   * Ngày chứng từ (YYYY-MM-DD), mặc định hôm nay
-   * @example "2026-11-27"
-   */
-  @IsOptional()
-  @IsDateString({ strict: true })
-  posting_date?: string;
 
   @ApiProperty({ type: [StockEntryItemDto] })
   @IsArray()
@@ -93,8 +83,11 @@ export class StockEntryListQueryDto extends PaginationQueryDto {
   @IsIn([0, 1, 2])
   docstatus?: number;
 
-  @ApiPropertyOptional({ enum: StockEntryType, enumName: 'StockEntryType' })
+  @ApiPropertyOptional({
+    enum: values(StockEntryType),
+    enumName: 'StockEntryType',
+  })
   @IsOptional()
-  @IsEnum(StockEntryType)
+  @IsIn(values(StockEntryType))
   stock_entry_type?: StockEntryType;
 }

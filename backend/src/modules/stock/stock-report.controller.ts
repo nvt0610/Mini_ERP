@@ -1,11 +1,12 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiForbiddenResponse, ApiPropertyOptional } from '@nestjs/swagger';
-import { Prisma, Role, StockVoucherType } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
+import { StockVoucherType, values } from '../../common/erp-enums';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsDateString,
-  IsEnum,
+  IsIn,
   IsOptional,
   IsUUID,
 } from 'class-validator';
@@ -17,6 +18,7 @@ import {
   Paginated,
 } from '../../common/dto/pagination-query.dto';
 import { ApiCrudController, ApiList } from '../../common/swagger/crud-docs';
+import { businessDayStart } from '../../common/time';
 import { PrismaService } from '../../prisma/prisma.service';
 import { BinView, StockLedgerView } from './stock.view';
 
@@ -49,9 +51,12 @@ export class StockBalanceQueryDto extends StockFilterDto {
 }
 
 export class StockLedgerQueryDto extends StockFilterDto {
-  @ApiPropertyOptional({ enum: StockVoucherType, enumName: 'StockVoucherType' })
+  @ApiPropertyOptional({
+    enum: values(StockVoucherType),
+    enumName: 'StockVoucherType',
+  })
   @IsOptional()
-  @IsEnum(StockVoucherType)
+  @IsIn(values(StockVoucherType))
   voucher_type?: StockVoucherType;
 
   @ApiPropertyOptional()
@@ -123,7 +128,9 @@ export class StockReportController {
   })
   @ApiList(StockLedgerView, 'sổ kho (Stock Ledger) — ADMIN, STOCK')
   async ledger(@Query() q: StockLedgerQueryDto): Promise<Paginated<unknown>> {
-    const to = q.to_date ? new Date(`${q.to_date}T00:00:00Z`) : undefined;
+    // Mốc ngày tính theo giờ doanh nghiệp (VN), không theo UTC.
+    const from = q.from_date ? businessDayStart(q.from_date) : undefined;
+    const to = q.to_date ? businessDayStart(q.to_date) : undefined;
     if (to) to.setUTCDate(to.getUTCDate() + 1);
     const where: Prisma.StockLedgerEntryWhereInput = {
       is_cancelled: false,
@@ -131,12 +138,10 @@ export class StockReportController {
       ...(q.warehouse_id ? { warehouse_id: q.warehouse_id } : {}),
       ...(q.voucher_type ? { voucher_type: q.voucher_type } : {}),
       ...(q.voucher_id ? { voucher_id: q.voucher_id } : {}),
-      ...(q.from_date || to
+      ...(from || to
         ? {
             posting_datetime: {
-              ...(q.from_date
-                ? { gte: new Date(`${q.from_date}T00:00:00Z`) }
-                : {}),
+              ...(from ? { gte: from } : {}),
               ...(to ? { lt: to } : {}),
             },
           }

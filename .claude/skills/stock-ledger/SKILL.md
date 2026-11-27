@@ -79,7 +79,7 @@ Trong cùng transaction với `docstatus = 2` của chứng từ:
 3. Đặt `is_cancelled = true` cho **cả** SLE gốc lẫn SLE đảo ngược (giống ERPNext) → báo cáo Stock Ledger lọc `is_cancelled = false` sẽ không thấy cả hai.
 4. Cancel một chứng từ **nhập** có thể làm tồn âm (hàng đã bị xuất) → chặn y như xuất thường.
 
-Giới hạn đã chấp nhận: không có repost. Cancel chứng từ cũ khi đã có giao dịch sau đó thì giá bình quân của các giao dịch sau **không** được tính lại. Không cho posting lùi ngày (`posting_datetime` = thời điểm submit) để giữ sổ đúng thứ tự.
+Giới hạn đã chấp nhận: không có repost. Cancel chứng từ cũ khi đã có giao dịch sau đó thì giá bình quân của các giao dịch sau **không** được tính lại. Không cho posting lùi ngày (`posting_datetime` = thời điểm submit, `posting_date` chứng từ = ngày submit theo giờ VN) để giữ sổ đúng thứ tự. Lọc sổ theo ngày dùng `businessDayStart()` (`src/common/time.ts`), không dùng 00:00 UTC.
 
 Trả hàng chỉ đổi tồn qua SLE của chính chứng từ return; cập nhật `returned_qty`/`received_qty`/`delivered_qty` là việc của `erp-document-lifecycle`, không ghi thêm SLE nào khác.
 

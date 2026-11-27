@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { Prisma, StockVoucherType } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { RequestContext } from '../../common/context/request-context';
+import { StockVoucherType } from '../../common/erp-enums';
 import {
   applyIncoming,
   applyOutgoing,

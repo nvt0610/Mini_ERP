@@ -3,6 +3,7 @@
 > Quy ước chung (không vẽ lặp lại):
 > - Cài đặt thật: `backend/prisma/schema.prisma` + `backend/prisma/migrations/`. Sửa schema thì sửa cả file này.
 > - Mọi bảng: `id uuid PK`, `created_at`, `updated_at`, `created_by`, `updated_by` (uuid user, không FK). Ngoại lệ: `naming_series` (PK `prefix`, không audit), `user_role` (PK `(user_id, role)`, chỉ `created_at/created_by`).
+> - Loại/trạng thái chứng từ (`stock_entry_type`, `voucher_type`, mọi `status`, `payment_type`, `party_type`, `reference_doctype`): cột **text giữ nguyên chữ ERPNext** ("Material Receipt", "Partly Paid"…) + CHECK giới hạn giá trị. API/FE dùng thẳng các chữ này. Hằng số TS: `backend/src/common/erp-enums.ts`. Riêng `user_role.role`, `notification.kind` là Postgres enum (giá trị không có dấu cách).
 > - Kiểu số: tiền `decimal(18,2)`, qty `decimal(18,3)`, rate/valuation `decimal(18,6)`, `per_*` `decimal(5,2)`; thời gian `timestamptz` (UTC), ngày chứng từ `date`.
 > - Mọi chứng từ: `name` (naming series, unique), `docstatus` (0 Draft / 1 Submitted / 2 Cancelled), `posting_date`.
 > - Bảng dòng (`*_item`): `parent_id`, `idx`.
@@ -238,7 +239,7 @@ erDiagram
     }
 ```
 
-> `purchase_invoice.status` = Draft | Unpaid | Partly Paid | Paid | Overdue | Cancelled. `purchase_order.status` = Draft | To Receive and Bill | To Bill | To Receive | Completed | Closed | Cancelled. `purchase_receipt.status` = Draft | To Bill | Completed | Return | Return Issued | Cancelled (enum `stock_doc_status`, dùng chung với DN). `purchase_receipt_item.return_against_item_id` = dòng PR gốc (khi `is_return`).
+> `purchase_invoice.status` = Draft | Unpaid | Partly Paid | Paid | Overdue | Cancelled. `purchase_order.status` = Draft | To Receive and Bill | To Bill | To Receive | Completed | Closed | Cancelled. `purchase_receipt.status` = Draft | To Bill | Completed | Return | Return Issued | Cancelled (dùng chung với DN). `purchase_receipt_item.return_against_item_id` = dòng PR gốc (khi `is_return`).
 
 ## 5. Selling
 
@@ -324,7 +325,7 @@ erDiagram
     }
 ```
 
-> `sales_invoice.status` = Draft | Unpaid | Partly Paid | Paid | Overdue | Cancelled. `sales_order.status` = Draft | To Deliver and Bill | To Bill | To Deliver | Completed | Closed | Cancelled. `delivery_note.status` = Draft | To Bill | Completed | Return | Return Issued | Cancelled (enum `stock_doc_status`). `delivery_note_item.return_against_item_id` = dòng DN gốc (khi `is_return`).
+> `sales_invoice.status` = Draft | Unpaid | Partly Paid | Paid | Overdue | Cancelled. `sales_order.status` = Draft | To Deliver and Bill | To Bill | To Deliver | Completed | Closed | Cancelled. `delivery_note.status` = Draft | To Bill | Completed | Return | Return Issued | Cancelled (giống PR). `delivery_note_item.return_against_item_id` = dòng DN gốc (khi `is_return`).
 
 ## 6. Payment
 

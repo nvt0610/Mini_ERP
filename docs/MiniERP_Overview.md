@@ -182,6 +182,8 @@ Master Data (+ Stock Entry Receipt làm tồn đầu kỳ)
 | 5 | Status là enum riêng theo nhóm, lưu dạng dẫn xuất, khớp `docstatus` (CHECK): PO `Draft / To Receive and Bill / To Bill / To Receive / Completed / Closed / Cancelled` (SO: `To Deliver and Bill / To Bill / To Deliver`); PR/DN `Draft / To Bill / Completed / Return / Return Issued / Cancelled`; invoice `Draft / Unpaid / Partly Paid / Paid / Overdue / Cancelled` | Có |
 | 6 | `STOCK_LOW` gửi cho user role STOCK và ADMIN | Gần đúng (ERPNext gửi Stock Manager) |
 | 7 | Trả hàng để hoàn tiền/không giao tiếp → **Close** PO/SO bằng tay. Tiền hoàn cần Credit/Debit Note (ngoài phạm vi), hoá đơn giữ nguyên công nợ | Có (Close); Credit Note để sau |
+| 8 | `posting_date` không nhận từ client: Draft = ngày tạo/sửa, **submit đặt lại = ngày submit**; "hôm nay" tính theo giờ doanh nghiệp (`APP_TIMEZONE`, mặc định Asia/Ho_Chi_Minh), lọc báo cáo theo ngày cũng theo múi giờ này | Gần đúng (ERPNext mặc định lấy giờ submit, cho sửa nếu bật "Edit Posting Date") |
+| 9 | API trả và nhận đúng chữ ERPNext cho loại/trạng thái ("Material Receipt", "To Bill"…), không trả mã kiểu `MATERIAL_RECEIPT` | Có |
 
 ## 10. Tham khảo
 PO/PR/PINV/Return: docs.frappe.io/erpnext/{purchase-order, purchase-receipt, purchase-invoice, purchase-return} ·

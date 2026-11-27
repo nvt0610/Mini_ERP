@@ -55,7 +55,8 @@ Mỗi DocType một thư mục con: `<doctype>.module.ts`, `.controller.ts`, `.s
 - Field giữ snake_case (không camelCase + `@map`) để code, API, docs và ERPNext dùng cùng một tên.
 - Tiền: `Decimal(18,2)`; qty: `Decimal(18,3)`; rate/valuation: `Decimal(18,6)`. Không dùng `Float`.
 - Thời gian `Timestamptz`, luôn lưu UTC.
-- Enum (role, payment_type, status…) dùng Prisma `enum` khi tập giá trị cố định trong docs; giữ đúng chuỗi ERPNext ("Partly Paid", "Material Receipt") bằng `@map`.
+- Loại/trạng thái chứng từ (giá trị có dấu cách như "Material Receipt", "Partly Paid"): cột `String` + CHECK viết tay trong migration, hằng số + kiểu TS ở `src/common/erp-enums.ts`; validate `@IsIn(values(X))`, Swagger `enum: values(X)`. **Không** dùng Prisma enum cho chúng (Prisma bắt API trả mã `MATERIAL_RECEIPT`). Prisma enum chỉ cho giá trị không dấu cách (`Role`, `NotificationKind`).
+- Giá trị đọc từ DB là `string` → ép `as StockEntryType`… (DB đã CHECK).
 - Index ghi trong Schema mục "Ghi chú thiết kế" phải có trong `@@index`. FK chuẩn → `@relation`; cột polymorphic (`voucher_*`, `ref_*`, `party_*`, `reference_*`) **không** có FK, validate ở service.
 - Bảng dòng: `parent_id` + `idx`, `onDelete: Cascade` chỉ có tác dụng khi xoá Draft.
 - Schema thật: `backend/prisma/schema.prisma` (29 bảng; migrations `init_schema`, `returns_and_status`). CHECK, partial index được thêm tay trong SQL migration — Prisma không quản lý chúng nên migration mới không xoá, nhưng cũng không tự tạo lại: khi đổi cột liên quan phải tự sửa SQL. Sửa schema → sửa cả `docs/MiniERP_Schema.md`.
@@ -78,7 +79,7 @@ Mỗi DocType một thư mục con: `<doctype>.module.ts`, `.controller.ts`, `.s
 - Controller: `@ApiTags('<Nhóm>')`; route cần đăng nhập thêm `@ApiBearerAuth('access-token')`; mỗi route có `@ApiOperation({ summary })` tiếng Việt và response chính (`@ApiOkResponse({ type })`, `@ApiCreatedResponse`, `@ApiNoContentResponse`) + lỗi nghiệp vụ hay gặp (`@ApiConflictResponse({ type: ErrorResponse })`, 404...).
 - Response phải là **class** (interface không có metadata) đặt trong `*.dto.ts` / `*.view.ts`; mô tả + ví dụ bằng JSDoc `/** mô tả 
  @example ... */` ngay trên field.
-- Enum Prisma (`Role`, status...) khai báo tay: `@ApiProperty({ enum: X, enumName: 'X', isArray? })` — plugin không tự suy được.
+- Enum khai báo tay: `Role` → `@ApiProperty({ enum: Role, enumName: 'Role' })`; hằng số ERPNext → `@ApiProperty({ enum: values(X), enumName: 'X' })` — plugin không tự suy được.
 - Query DTO có default → `@ApiPropertyOptional` (nếu không Swagger báo là bắt buộc).
 - Plugin chỉ chạy qua `nest build` / `nest start`; Jest không cần.
 - Helper sẵn có (`src/common/swagger/crud-docs.ts`): `@ApiCrudController(tag)`, `@ApiList(View, label)`, `@ApiGetOne`, `@ApiCreate`, `@ApiUpdate`, `@ApiRemove`, `rolesLabel()`; `PageOf(View)` (`src/common/dto/response.dto.ts`) sinh schema trang `{ data, total, page, page_size }`; `ErrorResponse`, `AuditView` dùng chung.

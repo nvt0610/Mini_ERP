@@ -301,7 +301,7 @@ describe('Master data (e2e)', () => {
           incoming_rate: 100,
           valuation_rate: 100,
           stock_value_difference: 500,
-          voucher_type: 'STOCK_ENTRY',
+          voucher_type: 'Stock Entry',
           voucher_id: MISSING_ID,
           voucher_detail_id: MISSING_ID,
         },

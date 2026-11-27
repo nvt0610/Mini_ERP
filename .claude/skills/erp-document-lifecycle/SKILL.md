@@ -126,6 +126,8 @@ Draft link vào không chặn (nhưng nên báo để user xoá).
 
 - `per_received = Σ min(received_qty, qty) / Σ qty × 100` (dùng số ròng; tương tự `per_delivered`, `per_billed`). PR/DN: `per_billed = Σ billed_qty / Σ qty`, `per_returned = Σ returned_qty / Σ qty`. Tính lại từ dòng mỗi lần thay đổi, không cộng dồn phần trăm.
 - `docstatus` là nguồn sự thật vòng đời; `status` là tiến độ, enum riêng theo nhóm, chỉ `computeStatus()` được ghi. `Draft` ⇔ `docstatus = 0`, `Cancelled` ⇔ `docstatus = 2` — DB có CHECK, ghi sai là lỗi. Stock Entry, Payment Entry không có `status`.
+- Giá trị status/loại chứng từ là chữ ERPNext ("To Bill", "Material Receipt"), lấy từ `src/common/erp-enums.ts` — không viết chuỗi tay.
+- `posting_date` không nhận từ client: lưu Draft = `businessToday()`, submit đặt lại = `businessToday()` (`src/common/time.ts`, theo `APP_TIMEZONE`).
 - Status PO (`purchase_order_status`): `Draft` → `To Receive and Bill` → `To Bill` / `To Receive` → `Completed`; `Closed`; `Cancelled`. SO (`sales_order_status`): `To Deliver and Bill` / `To Bill` / `To Deliver` / `Completed` / `Closed`. Return làm `per_*` giảm thì status lùi lại.
 - **Close / Reopen** PO/SO: hành động riêng, chỉ khi `docstatus = 1` và chưa `Completed`; `Closed` chặn tạo PR/DN/hoá đơn mới từ đơn đó. Reopen → `computeStatus()` lại.
 - PR/DN (`stock_doc_status`, dùng chung): chứng từ return → `Return`; chứng từ thường → `Return Issued` nếu `per_returned = 100`, ngược lại `Completed` nếu `per_billed = 100`, còn lại `To Bill`.

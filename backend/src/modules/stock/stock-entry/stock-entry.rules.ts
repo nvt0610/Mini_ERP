@@ -1,4 +1,4 @@
-import { StockEntryType } from '@prisma/client';
+import { StockEntryType } from '../../../common/erp-enums';
 
 export interface WarehouseLine {
   s_warehouse_id?: string | null;

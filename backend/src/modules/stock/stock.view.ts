@@ -1,5 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { StockEntryType, StockVoucherType } from '@prisma/client';
+import {
+  StockEntryType,
+  StockVoucherType,
+  values,
+} from '../../common/erp-enums';
 import { AuditView } from '../../common/dto/response.dto';
 
 /** Response cho Swagger. Số thập phân trả về dạng chuỗi. */
@@ -36,8 +40,9 @@ export class StockEntryView extends AuditView {
   id!: string;
   /** @example STE-0001 */
   name!: string;
-  @ApiProperty({ enum: StockEntryType, enumName: 'StockEntryType' })
+  @ApiProperty({ enum: values(StockEntryType), enumName: 'StockEntryType' })
   stock_entry_type!: StockEntryType;
+  /** Ngày submit (theo giờ VN); Draft = ngày tạo/sửa gần nhất */
   posting_date!: Date;
   /** 0 Draft · 1 Submitted · 2 Cancelled */
   docstatus!: number;
@@ -73,7 +78,10 @@ export class StockLedgerView {
   incoming_rate!: string;
   valuation_rate!: string;
   stock_value_difference!: string;
-  @ApiProperty({ enum: StockVoucherType, enumName: 'StockVoucherType' })
+  @ApiProperty({
+    enum: values(StockVoucherType),
+    enumName: 'StockVoucherType',
+  })
   voucher_type!: StockVoucherType;
   voucher_id!: string;
   voucher_detail_id!: string;

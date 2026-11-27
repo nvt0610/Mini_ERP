@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, StockEntryType, StockVoucherType } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { RequestContext } from '../../../common/context/request-context';
 import {
   assertDocStatus,
@@ -11,8 +11,10 @@ import {
   lockDoc,
   nextDocName,
 } from '../../../common/document/document';
+import { StockEntryType, StockVoucherType } from '../../../common/erp-enums';
 import { contains, pageArgs } from '../../../common/dto/list-query.dto';
 import { Paginated } from '../../../common/dto/pagination-query.dto';
+import { businessToday } from '../../../common/time';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SleInput, StockLedgerService } from '../stock-ledger.service';
 import {
@@ -40,9 +42,6 @@ const entryInclude = {
 export type StockEntryRow = Prisma.StockEntryGetPayload<{
   include: typeof entryInclude;
 }>;
-
-const toDate = (s?: string) =>
-  new Date(`${s ?? new Date().toISOString().slice(0, 10)}T00:00:00Z`);
 
 /**
  * Stock Entry: nhập / xuất / chuyển kho ngoài mua bán (Overview 5.4).
@@ -95,7 +94,7 @@ export class StockEntryService {
         data: {
           name: await nextDocName(tx, 'STE-'),
           stock_entry_type: dto.stock_entry_type,
-          posting_date: toDate(dto.posting_date),
+          posting_date: businessToday(),
           created_by: actor,
           updated_by: actor,
           items: { create: lines },
@@ -125,7 +124,7 @@ export class StockEntryService {
         where: { id },
         data: {
           stock_entry_type: dto.stock_entry_type,
-          posting_date: toDate(dto.posting_date),
+          posting_date: businessToday(),
           updated_by: actor,
           items: { create: lines },
         },
@@ -160,7 +159,8 @@ export class StockEntryService {
       // Master có thể đã đổi từ lúc lưu Draft (disable, đổi is_stock_item) → kiểm tra lại.
       await this.prepareLines(
         tx,
-        entry.stock_entry_type,
+        // DB có CHECK giới hạn giá trị nên ép kiểu an toàn.
+        entry.stock_entry_type as StockEntryType,
         entry.items.map((l) => ({
           item_id: l.item_id,
           s_warehouse_id: l.s_warehouse_id ?? undefined,
@@ -212,6 +212,8 @@ export class StockEntryService {
       await tx.stockEntry.update({
         where: { id },
         data: {
+          // Không lùi ngày (Overview mục 9, quyết định 2): ngày chứng từ = ngày submit.
+          posting_date: businessToday(),
           docstatus: DocStatus.SUBMITTED,
           updated_by: RequestContext.userId,
         },

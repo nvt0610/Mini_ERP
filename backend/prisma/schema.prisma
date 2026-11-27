@@ -4,6 +4,8 @@
 // - Tiền Decimal(18,2), qty Decimal(18,3), rate/valuation Decimal(18,6), per_* Decimal(5,2).
 // - received_qty/delivered_qty trên dòng PO/SO là số RÒNG (trả hàng làm giảm), returned_qty là tổng đã trả.
 // - Thời gian Timestamptz (UTC). created_by/updated_by là uuid user, không FK.
+// - Loại/trạng thái chứng từ: cột text giữ nguyên chữ ERPNext ("Material Receipt", "Partly Paid"...),
+//   DB có CHECK giới hạn giá trị, TS dùng hằng số trong src/common/erp-enums.ts.
 // - Cột polymorphic (voucher_*, ref_*, party_*, reference_*) không FK, validate ở service.
 
 generator client {
@@ -31,89 +33,6 @@ enum NotificationKind {
   INVOICE_OVERDUE
 
   @@map("notification_kind")
-}
-
-enum StockEntryType {
-  MATERIAL_RECEIPT  @map("Material Receipt")
-  MATERIAL_ISSUE    @map("Material Issue")
-  MATERIAL_TRANSFER @map("Material Transfer")
-
-  @@map("stock_entry_type")
-}
-
-enum StockVoucherType {
-  PURCHASE_RECEIPT @map("Purchase Receipt")
-  DELIVERY_NOTE    @map("Delivery Note")
-  STOCK_ENTRY      @map("Stock Entry")
-
-  @@map("stock_voucher_type")
-}
-
-enum PurchaseOrderStatus {
-  DRAFT               @map("Draft")
-  TO_RECEIVE_AND_BILL @map("To Receive and Bill")
-  TO_BILL             @map("To Bill")
-  TO_RECEIVE          @map("To Receive")
-  COMPLETED           @map("Completed")
-  CLOSED              @map("Closed")
-  CANCELLED           @map("Cancelled")
-
-  @@map("purchase_order_status")
-}
-
-enum SalesOrderStatus {
-  DRAFT               @map("Draft")
-  TO_DELIVER_AND_BILL @map("To Deliver and Bill")
-  TO_BILL             @map("To Bill")
-  TO_DELIVER          @map("To Deliver")
-  COMPLETED           @map("Completed")
-  CLOSED              @map("Closed")
-  CANCELLED           @map("Cancelled")
-
-  @@map("sales_order_status")
-}
-
-enum StockDocStatus {
-  DRAFT         @map("Draft")
-  TO_BILL       @map("To Bill")
-  COMPLETED     @map("Completed")
-  RETURN        @map("Return")
-  RETURN_ISSUED @map("Return Issued")
-  CANCELLED     @map("Cancelled")
-
-  @@map("stock_doc_status")
-}
-
-enum InvoiceStatus {
-  DRAFT       @map("Draft")
-  UNPAID      @map("Unpaid")
-  PARTLY_PAID @map("Partly Paid")
-  PAID        @map("Paid")
-  OVERDUE     @map("Overdue")
-  CANCELLED   @map("Cancelled")
-
-  @@map("invoice_status")
-}
-
-enum PaymentType {
-  RECEIVE @map("Receive")
-  PAY     @map("Pay")
-
-  @@map("payment_type")
-}
-
-enum PartyType {
-  CUSTOMER @map("Customer")
-  SUPPLIER @map("Supplier")
-
-  @@map("party_type")
-}
-
-enum InvoiceDoctype {
-  SALES_INVOICE    @map("Sales Invoice")
-  PURCHASE_INVOICE @map("Purchase Invoice")
-
-  @@map("invoice_doctype")
 }
 
 // ─────────────────────── 1. Auth & hệ thống ───────────────────────
@@ -337,23 +256,23 @@ model Bin {
 
 /// Sổ kho bất biến. voucher_* polymorphic (PR / DN / Stock Entry) — không FK.
 model StockLedgerEntry {
-  id                     String           @id @default(uuid()) @db.Uuid
-  item_id                String           @db.Uuid
-  warehouse_id           String           @db.Uuid
-  posting_datetime       DateTime         @db.Timestamptz(6)
-  actual_qty             Decimal          @db.Decimal(18, 3)
-  qty_after_transaction  Decimal          @db.Decimal(18, 3)
-  incoming_rate          Decimal          @default(0) @db.Decimal(18, 6)
-  valuation_rate         Decimal          @db.Decimal(18, 6)
-  stock_value_difference Decimal          @db.Decimal(18, 2)
-  voucher_type           StockVoucherType
-  voucher_id             String           @db.Uuid
-  voucher_detail_id      String           @db.Uuid
-  is_cancelled           Boolean          @default(false)
-  created_at             DateTime         @default(now()) @db.Timestamptz(6)
-  updated_at             DateTime         @updatedAt @db.Timestamptz(6)
-  created_by             String?          @db.Uuid
-  updated_by             String?          @db.Uuid
+  id                     String   @id @default(uuid()) @db.Uuid
+  item_id                String   @db.Uuid
+  warehouse_id           String   @db.Uuid
+  posting_datetime       DateTime @db.Timestamptz(6)
+  actual_qty             Decimal  @db.Decimal(18, 3)
+  qty_after_transaction  Decimal  @db.Decimal(18, 3)
+  incoming_rate          Decimal  @default(0) @db.Decimal(18, 6)
+  valuation_rate         Decimal  @db.Decimal(18, 6)
+  stock_value_difference Decimal  @db.Decimal(18, 2)
+  voucher_type           String
+  voucher_id             String   @db.Uuid
+  voucher_detail_id      String   @db.Uuid
+  is_cancelled           Boolean  @default(false)
+  created_at             DateTime @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime @updatedAt @db.Timestamptz(6)
+  created_by             String?  @db.Uuid
+  updated_by             String?  @db.Uuid
 
   item      Item      @relation(fields: [item_id], references: [id], onDelete: Restrict)
   warehouse Warehouse @relation(fields: [warehouse_id], references: [id], onDelete: Restrict)
@@ -366,15 +285,15 @@ model StockLedgerEntry {
 }
 
 model StockEntry {
-  id               String         @id @default(uuid()) @db.Uuid
-  name             String         @unique
-  stock_entry_type StockEntryType
-  posting_date     DateTime       @db.Date
-  docstatus        Int            @default(0) @db.SmallInt
-  created_at       DateTime       @default(now()) @db.Timestamptz(6)
-  updated_at       DateTime       @updatedAt @db.Timestamptz(6)
-  created_by       String?        @db.Uuid
-  updated_by       String?        @db.Uuid
+  id               String   @id @default(uuid()) @db.Uuid
+  name             String   @unique
+  stock_entry_type String
+  posting_date     DateTime @db.Date
+  docstatus        Int      @default(0) @db.SmallInt
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime @updatedAt @db.Timestamptz(6)
+  created_by       String?  @db.Uuid
+  updated_by       String?  @db.Uuid
 
   items StockEntryItem[]
 
@@ -411,20 +330,20 @@ model StockEntryItem {
 // ─────────────────────────── 4. Buying ───────────────────────────
 
 model PurchaseOrder {
-  id            String              @id @default(uuid()) @db.Uuid
-  name          String              @unique
-  supplier_id   String              @db.Uuid
-  posting_date  DateTime            @db.Date
-  schedule_date DateTime?           @db.Date
-  grand_total   Decimal             @default(0) @db.Decimal(18, 2)
-  per_received  Decimal             @default(0) @db.Decimal(5, 2)
-  per_billed    Decimal             @default(0) @db.Decimal(5, 2)
-  status        PurchaseOrderStatus @default(DRAFT)
-  docstatus     Int                 @default(0) @db.SmallInt
-  created_at    DateTime            @default(now()) @db.Timestamptz(6)
-  updated_at    DateTime            @updatedAt @db.Timestamptz(6)
-  created_by    String?             @db.Uuid
-  updated_by    String?             @db.Uuid
+  id            String    @id @default(uuid()) @db.Uuid
+  name          String    @unique
+  supplier_id   String    @db.Uuid
+  posting_date  DateTime  @db.Date
+  schedule_date DateTime? @db.Date
+  grand_total   Decimal   @default(0) @db.Decimal(18, 2)
+  per_received  Decimal   @default(0) @db.Decimal(5, 2)
+  per_billed    Decimal   @default(0) @db.Decimal(5, 2)
+  status        String    @default("Draft")
+  docstatus     Int       @default(0) @db.SmallInt
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @updatedAt @db.Timestamptz(6)
+  created_by    String?   @db.Uuid
+  updated_by    String?   @db.Uuid
 
   supplier Supplier            @relation(fields: [supplier_id], references: [id], onDelete: Restrict)
   items    PurchaseOrderItem[]
@@ -465,21 +384,21 @@ model PurchaseOrderItem {
 }
 
 model PurchaseReceipt {
-  id             String         @id @default(uuid()) @db.Uuid
-  name           String         @unique
-  supplier_id    String         @db.Uuid
-  posting_date   DateTime       @db.Date
-  is_return      Boolean        @default(false)
-  return_against String?        @db.Uuid
-  grand_total    Decimal        @default(0) @db.Decimal(18, 2)
-  per_billed     Decimal        @default(0) @db.Decimal(5, 2)
-  per_returned   Decimal        @default(0) @db.Decimal(5, 2)
-  status         StockDocStatus @default(DRAFT)
-  docstatus      Int            @default(0) @db.SmallInt
-  created_at     DateTime       @default(now()) @db.Timestamptz(6)
-  updated_at     DateTime       @updatedAt @db.Timestamptz(6)
-  created_by     String?        @db.Uuid
-  updated_by     String?        @db.Uuid
+  id             String   @id @default(uuid()) @db.Uuid
+  name           String   @unique
+  supplier_id    String   @db.Uuid
+  posting_date   DateTime @db.Date
+  is_return      Boolean  @default(false)
+  return_against String?  @db.Uuid
+  grand_total    Decimal  @default(0) @db.Decimal(18, 2)
+  per_billed     Decimal  @default(0) @db.Decimal(5, 2)
+  per_returned   Decimal  @default(0) @db.Decimal(5, 2)
+  status         String   @default("Draft")
+  docstatus      Int      @default(0) @db.SmallInt
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @updatedAt @db.Timestamptz(6)
+  created_by     String?  @db.Uuid
+  updated_by     String?  @db.Uuid
 
   supplier           Supplier              @relation(fields: [supplier_id], references: [id], onDelete: Restrict)
   return_against_doc PurchaseReceipt?      @relation("PurchaseReceiptReturn", fields: [return_against], references: [id], onDelete: Restrict)
@@ -527,19 +446,19 @@ model PurchaseReceiptItem {
 }
 
 model PurchaseInvoice {
-  id                 String        @id @default(uuid()) @db.Uuid
-  name               String        @unique
-  supplier_id        String        @db.Uuid
-  posting_date       DateTime      @db.Date
-  due_date           DateTime?     @db.Date
-  grand_total        Decimal       @default(0) @db.Decimal(18, 2)
-  outstanding_amount Decimal       @default(0) @db.Decimal(18, 2)
-  status             InvoiceStatus @default(DRAFT)
-  docstatus          Int           @default(0) @db.SmallInt
-  created_at         DateTime      @default(now()) @db.Timestamptz(6)
-  updated_at         DateTime      @updatedAt @db.Timestamptz(6)
-  created_by         String?       @db.Uuid
-  updated_by         String?       @db.Uuid
+  id                 String    @id @default(uuid()) @db.Uuid
+  name               String    @unique
+  supplier_id        String    @db.Uuid
+  posting_date       DateTime  @db.Date
+  due_date           DateTime? @db.Date
+  grand_total        Decimal   @default(0) @db.Decimal(18, 2)
+  outstanding_amount Decimal   @default(0) @db.Decimal(18, 2)
+  status             String    @default("Draft")
+  docstatus          Int       @default(0) @db.SmallInt
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime  @updatedAt @db.Timestamptz(6)
+  created_by         String?   @db.Uuid
+  updated_by         String?   @db.Uuid
 
   supplier Supplier              @relation(fields: [supplier_id], references: [id], onDelete: Restrict)
   items    PurchaseInvoiceItem[]
@@ -579,20 +498,20 @@ model PurchaseInvoiceItem {
 // ─────────────────────────── 5. Selling ───────────────────────────
 
 model SalesOrder {
-  id            String           @id @default(uuid()) @db.Uuid
-  name          String           @unique
-  customer_id   String           @db.Uuid
-  posting_date  DateTime         @db.Date
-  delivery_date DateTime?        @db.Date
-  grand_total   Decimal          @default(0) @db.Decimal(18, 2)
-  per_delivered Decimal          @default(0) @db.Decimal(5, 2)
-  per_billed    Decimal          @default(0) @db.Decimal(5, 2)
-  status        SalesOrderStatus @default(DRAFT)
-  docstatus     Int              @default(0) @db.SmallInt
-  created_at    DateTime         @default(now()) @db.Timestamptz(6)
-  updated_at    DateTime         @updatedAt @db.Timestamptz(6)
-  created_by    String?          @db.Uuid
-  updated_by    String?          @db.Uuid
+  id            String    @id @default(uuid()) @db.Uuid
+  name          String    @unique
+  customer_id   String    @db.Uuid
+  posting_date  DateTime  @db.Date
+  delivery_date DateTime? @db.Date
+  grand_total   Decimal   @default(0) @db.Decimal(18, 2)
+  per_delivered Decimal   @default(0) @db.Decimal(5, 2)
+  per_billed    Decimal   @default(0) @db.Decimal(5, 2)
+  status        String    @default("Draft")
+  docstatus     Int       @default(0) @db.SmallInt
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @updatedAt @db.Timestamptz(6)
+  created_by    String?   @db.Uuid
+  updated_by    String?   @db.Uuid
 
   customer Customer         @relation(fields: [customer_id], references: [id], onDelete: Restrict)
   items    SalesOrderItem[]
@@ -633,21 +552,21 @@ model SalesOrderItem {
 }
 
 model DeliveryNote {
-  id             String         @id @default(uuid()) @db.Uuid
-  name           String         @unique
-  customer_id    String         @db.Uuid
-  posting_date   DateTime       @db.Date
-  is_return      Boolean        @default(false)
-  return_against String?        @db.Uuid
-  grand_total    Decimal        @default(0) @db.Decimal(18, 2)
-  per_billed     Decimal        @default(0) @db.Decimal(5, 2)
-  per_returned   Decimal        @default(0) @db.Decimal(5, 2)
-  status         StockDocStatus @default(DRAFT)
-  docstatus      Int            @default(0) @db.SmallInt
-  created_at     DateTime       @default(now()) @db.Timestamptz(6)
-  updated_at     DateTime       @updatedAt @db.Timestamptz(6)
-  created_by     String?        @db.Uuid
-  updated_by     String?        @db.Uuid
+  id             String   @id @default(uuid()) @db.Uuid
+  name           String   @unique
+  customer_id    String   @db.Uuid
+  posting_date   DateTime @db.Date
+  is_return      Boolean  @default(false)
+  return_against String?  @db.Uuid
+  grand_total    Decimal  @default(0) @db.Decimal(18, 2)
+  per_billed     Decimal  @default(0) @db.Decimal(5, 2)
+  per_returned   Decimal  @default(0) @db.Decimal(5, 2)
+  status         String   @default("Draft")
+  docstatus      Int      @default(0) @db.SmallInt
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @updatedAt @db.Timestamptz(6)
+  created_by     String?  @db.Uuid
+  updated_by     String?  @db.Uuid
 
   customer           Customer           @relation(fields: [customer_id], references: [id], onDelete: Restrict)
   return_against_doc DeliveryNote?      @relation("DeliveryNoteReturn", fields: [return_against], references: [id], onDelete: Restrict)
@@ -695,19 +614,19 @@ model DeliveryNoteItem {
 }
 
 model SalesInvoice {
-  id                 String        @id @default(uuid()) @db.Uuid
-  name               String        @unique
-  customer_id        String        @db.Uuid
-  posting_date       DateTime      @db.Date
-  due_date           DateTime?     @db.Date
-  grand_total        Decimal       @default(0) @db.Decimal(18, 2)
-  outstanding_amount Decimal       @default(0) @db.Decimal(18, 2)
-  status             InvoiceStatus @default(DRAFT)
-  docstatus          Int           @default(0) @db.SmallInt
-  created_at         DateTime      @default(now()) @db.Timestamptz(6)
-  updated_at         DateTime      @updatedAt @db.Timestamptz(6)
-  created_by         String?       @db.Uuid
-  updated_by         String?       @db.Uuid
+  id                 String    @id @default(uuid()) @db.Uuid
+  name               String    @unique
+  customer_id        String    @db.Uuid
+  posting_date       DateTime  @db.Date
+  due_date           DateTime? @db.Date
+  grand_total        Decimal   @default(0) @db.Decimal(18, 2)
+  outstanding_amount Decimal   @default(0) @db.Decimal(18, 2)
+  status             String    @default("Draft")
+  docstatus          Int       @default(0) @db.SmallInt
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime  @updatedAt @db.Timestamptz(6)
+  created_by         String?   @db.Uuid
+  updated_by         String?   @db.Uuid
 
   customer Customer           @relation(fields: [customer_id], references: [id], onDelete: Restrict)
   items    SalesInvoiceItem[]
@@ -761,22 +680,22 @@ model ModeOfPayment {
 
 /// 1 phiếu ↔ 1 hoá đơn. party_* và reference_* polymorphic — không FK.
 model PaymentEntry {
-  id                 String         @id @default(uuid()) @db.Uuid
-  name               String         @unique
-  posting_date       DateTime       @db.Date
-  payment_type       PaymentType
-  party_type         PartyType
-  party_id           String         @db.Uuid
-  reference_doctype  InvoiceDoctype
-  reference_id       String         @db.Uuid
-  mode_of_payment_id String         @db.Uuid
-  paid_amount        Decimal        @db.Decimal(18, 2)
+  id                 String   @id @default(uuid()) @db.Uuid
+  name               String   @unique
+  posting_date       DateTime @db.Date
+  payment_type       String
+  party_type         String
+  party_id           String   @db.Uuid
+  reference_doctype  String
+  reference_id       String   @db.Uuid
+  mode_of_payment_id String   @db.Uuid
+  paid_amount        Decimal  @db.Decimal(18, 2)
   reference_no       String?
-  docstatus          Int            @default(0) @db.SmallInt
-  created_at         DateTime       @default(now()) @db.Timestamptz(6)
-  updated_at         DateTime       @updatedAt @db.Timestamptz(6)
-  created_by         String?        @db.Uuid
-  updated_by         String?        @db.Uuid
+  docstatus          Int      @default(0) @db.SmallInt
+  created_at         DateTime @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime @updatedAt @db.Timestamptz(6)
+  created_by         String?  @db.Uuid
+  updated_by         String?  @db.Uuid
 
   mode_of_payment ModeOfPayment @relation(fields: [mode_of_payment_id], references: [id], onDelete: Restrict)
 
