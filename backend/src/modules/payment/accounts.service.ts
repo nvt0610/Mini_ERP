@@ -1,9 +1,13 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import { InvoiceStatus } from '../../common/erp-enums';
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { NotificationKind, Prisma, Role } from '@prisma/client';
+import { InvoiceDoctype, InvoiceStatus } from '../../common/erp-enums';
+import { JobsService } from '../../common/jobs/jobs.service';
+import { NotificationService } from '../notification/notification.service';
 import { businessToday } from '../../common/time';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AgingRow, agingByParty } from './aging';
+
+export const INVOICE_REFRESH_OVERDUE = 'invoice.refresh-overdue';
 
 export interface AgingReport {
   as_of: Date;
@@ -13,12 +17,25 @@ export interface AgingReport {
 
 /** Công nợ phải thu / phải trả + đánh dấu Overdue (Overview 5.8, 5.9). */
 @Injectable()
-export class AccountsService {
-  constructor(private readonly prisma: PrismaService) {}
+export class AccountsService implements OnModuleInit {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jobs: JobsService,
+    private readonly notifications: NotificationService,
+  ) {}
+
+  onModuleInit(): void {
+    this.jobs.register(INVOICE_REFRESH_OVERDUE, async () => {
+      await this.refreshOverdue();
+    });
+    // 00:05 mỗi ngày theo giờ doanh nghiệp (chỉ chạy khi có Redis/BullMQ).
+    this.jobs.schedule(INVOICE_REFRESH_OVERDUE, '5 0 * * *');
+  }
 
   /**
-   * Đánh dấu Overdue cho hoá đơn quá hạn còn nợ. Status chỉ được tính lại khi có thay đổi
-   * (submit / thanh toán), nên cần chạy hằng ngày — tạm gọi qua API, sau gắn BullMQ cron.
+   * Đánh dấu Overdue cho hoá đơn quá hạn còn nợ + thông báo INVOICE_OVERDUE
+   * (hoá đơn bán → SALES, mua → PURCHASE, kèm ADMIN). Status chỉ tự tính lại khi có
+   * thay đổi (submit / thanh toán) nên cần job hằng ngày. Idempotent: chạy lại không đổi gì.
    */
   async refreshOverdue(): Promise<{
     sales_invoices: number;
@@ -32,12 +49,57 @@ export class AccountsService {
         in: [InvoiceStatus.UNPAID, InvoiceStatus.PARTLY_PAID] as string[],
       },
     };
-    const data = { status: InvoiceStatus.OVERDUE };
-    const [s, p] = await this.prisma.$transaction([
-      this.prisma.salesInvoice.updateMany({ where, data }),
-      this.prisma.purchaseInvoice.updateMany({ where, data }),
+    const [sales, purchases] = await Promise.all([
+      this.prisma.salesInvoice.findMany({
+        where,
+        select: {
+          id: true,
+          name: true,
+          outstanding_amount: true,
+          customer: { select: { customer_name: true } },
+        },
+      }),
+      this.prisma.purchaseInvoice.findMany({
+        where,
+        select: {
+          id: true,
+          name: true,
+          outstanding_amount: true,
+          supplier: { select: { supplier_name: true } },
+        },
+      }),
     ]);
-    return { sales_invoices: s.count, purchase_invoices: p.count };
+    const data = { status: InvoiceStatus.OVERDUE };
+    await this.prisma.$transaction([
+      this.prisma.salesInvoice.updateMany({
+        where: { ...where, id: { in: sales.map((i) => i.id) } },
+        data,
+      }),
+      this.prisma.purchaseInvoice.updateMany({
+        where: { ...where, id: { in: purchases.map((i) => i.id) } },
+        data,
+      }),
+    ]);
+    for (const i of sales) {
+      await this.notifications.notifyRoles([Role.SALES], {
+        kind: NotificationKind.INVOICE_OVERDUE,
+        title: `Hoá đơn quá hạn: ${i.name} (${i.customer.customer_name}) còn phải thu ${i.outstanding_amount.toString()}`,
+        ref_doctype: InvoiceDoctype.SALES_INVOICE,
+        ref_id: i.id,
+      });
+    }
+    for (const i of purchases) {
+      await this.notifications.notifyRoles([Role.PURCHASE], {
+        kind: NotificationKind.INVOICE_OVERDUE,
+        title: `Hoá đơn quá hạn: ${i.name} (${i.supplier.supplier_name}) còn phải trả ${i.outstanding_amount.toString()}`,
+        ref_doctype: InvoiceDoctype.PURCHASE_INVOICE,
+        ref_id: i.id,
+      });
+    }
+    return {
+      sales_invoices: sales.length,
+      purchase_invoices: purchases.length,
+    };
   }
 
   async receivable(partyId?: string): Promise<AgingReport> {

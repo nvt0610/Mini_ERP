@@ -27,6 +27,8 @@ import {
   StockVoucherType,
 } from '../../../common/erp-enums';
 import { businessToday } from '../../../common/time';
+import { JobsService } from '../../../common/jobs/jobs.service';
+import { STOCK_CHECK_LOW } from '../../notification/stock-alert.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SleInput, StockLedgerService } from '../../stock/stock-ledger.service';
 import {
@@ -56,6 +58,7 @@ export class DeliveryNoteService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ledger: StockLedgerService,
+    private readonly jobs: JobsService,
   ) {}
 
   async list(q: SellingListQueryDto): Promise<Paginated<DeliveryNoteRow>> {
@@ -259,6 +262,7 @@ export class DeliveryNoteService {
       if (dn.is_return) await this.submitReturn(tx, dn);
       else await this.submitDelivery(tx, dn);
     });
+    await this.jobs.enqueue(STOCK_CHECK_LOW, { voucher_id: id }); // sau commit
     return this.get(id);
   }
 
@@ -276,6 +280,7 @@ export class DeliveryNoteService {
       if (dn.is_return) await this.cancelReturn(tx, dn);
       else await this.cancelDelivery(tx, dn);
     });
+    await this.jobs.enqueue(STOCK_CHECK_LOW, { voucher_id: id }); // sau commit
     return this.get(id);
   }
 

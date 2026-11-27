@@ -15,6 +15,8 @@ import { StockEntryType, StockVoucherType } from '../../../common/erp-enums';
 import { contains, pageArgs } from '../../../common/dto/list-query.dto';
 import { Paginated } from '../../../common/dto/pagination-query.dto';
 import { businessToday } from '../../../common/time';
+import { JobsService } from '../../../common/jobs/jobs.service';
+import { STOCK_CHECK_LOW } from '../../notification/stock-alert.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SleInput, StockLedgerService } from '../stock-ledger.service';
 import {
@@ -52,6 +54,7 @@ export class StockEntryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ledger: StockLedgerService,
+    private readonly jobs: JobsService,
   ) {}
 
   async list(q: StockEntryListQueryDto): Promise<Paginated<StockEntryRow>> {
@@ -219,7 +222,7 @@ export class StockEntryService {
         },
       });
     });
-    // TODO(BullMQ, Overview 5.8): sau commit kiểm tra tồn < min_qty → notification STOCK_LOW.
+    await this.jobs.enqueue(STOCK_CHECK_LOW, { voucher_id: id }); // sau commit
     return this.get(id);
   }
 
@@ -240,6 +243,7 @@ export class StockEntryService {
         },
       });
     });
+    await this.jobs.enqueue(STOCK_CHECK_LOW, { voucher_id: id }); // sau commit
     return this.get(id);
   }
 

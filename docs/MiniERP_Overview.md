@@ -162,6 +162,13 @@ SO ──► DN (kho −) ──► SINV (phải thu +) ──► PE Receive (ph
 - BullMQ: sau khi Bin đổi, tồn < `min_qty` → notification `STOCK_LOW`; hằng ngày đánh dấu invoice Overdue.
 - Event phát **sau commit**; notification in-app lưu bảng, frontend polling.
 
+*Đã làm* (`backend/src/common/jobs`, `backend/src/modules/notification`):
+- `JobsService`: có `REDIS_URL` → BullMQ (retry 3 lần, backoff, lịch cron theo `APP_TIMEZONE`); không có → chạy handler ngay sau commit (dev không cần Redis, e2e xác định). Job lỗi chỉ ghi log, không làm hỏng request.
+- `stock.check-low`: sau submit/cancel Stock Entry, PR, DN → Bin nào tồn < `min_qty` thì báo `STOCK_LOW` cho STOCK + ADMIN. Không spam: còn thông báo chưa đọc cho cùng Bin thì không tạo thêm.
+- `invoice.refresh-overdue`: 00:05 hằng ngày (cần Redis) hoặc `POST /api/accounts/refresh-overdue` → đánh Overdue + báo `INVOICE_OVERDUE` (hoá đơn bán → SALES, mua → PURCHASE, kèm ADMIN).
+- `/api/notifications` (mọi user, chỉ của mình): danh sách + `unread_count`, `POST /:id/read`, `POST /read-all`.
+- Test: `backend/test/notification.e2e-spec.ts` (8 bài). Nhánh BullMQ thật chưa chạy thử vì máy dev chưa có Redis — sẽ kiểm khi có Docker Compose.
+
 ### 5.9 Reports (PostgreSQL Views)
 Stock Balance (Bin), Stock Ledger (SLE), Sales/Purchase Register, Accounts Receivable/Payable (tuổi nợ 0–30, 31–60, >60).
 
