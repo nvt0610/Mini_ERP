@@ -53,6 +53,22 @@ export async function lockDoc(
   return rows[0].docstatus as DocStatus;
 }
 
+/**
+ * Khoá nhiều chứng từ cùng loại theo thứ tự id cố định (tránh deadlock).
+ * Thứ tự giữa các loại: chứng từ đang thao tác → chứng từ nguồn (PR → PO, PINV → PR → PO) → Bin.
+ */
+export async function lockDocs(
+  tx: Prisma.TransactionClient,
+  table: DocTable,
+  ids: (string | null | undefined)[],
+  label: string,
+): Promise<Map<string, DocStatus>> {
+  const unique = [...new Set(ids.filter((x): x is string => !!x))].sort();
+  const out = new Map<string, DocStatus>();
+  for (const id of unique) out.set(id, await lockDoc(tx, table, id, label));
+  return out;
+}
+
 export function assertDocStatus(
   actual: DocStatus,
   expected: DocStatus,

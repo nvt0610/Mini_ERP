@@ -117,6 +117,14 @@ PO ──► PR (kho +) ──► PINV (phải trả +) ──► PE Pay (phải
 - PO: `per_received`, `per_billed` đủ 100% → Completed.
 - Purchase Return: PR `is_return`, `return_against`, qty âm, giá theo PR gốc; không trả quá số đã nhận (`returned_qty`).
 
+*Đã làm* (`backend/src/modules/buying`, dùng chung `src/common/document/{status,masters}.ts`):
+- `/api/purchase-orders`: Draft CRUD, `submit`, `cancel` (chặn nếu còn PR/PINV submitted), `close` / `reopen`.
+- `/api/purchase-receipts`: Draft CRUD, `from-purchase-order/:poId` (dòng = phần chưa nhận), `submit` (nhập kho qua StockLedgerService, cộng `received_qty` dòng PO, chặn nhận vượt / khác NCC / PO đã đóng), `cancel` (chặn nếu còn PINV hoặc phiếu trả submitted), `:id/make-return` (phiếu trả qty âm, giá & kho theo dòng gốc; submit xuất kho theo giá gốc, trừ `received_qty`, cộng `returned_qty`; huỷ phiếu trả bị chặn nếu đã nhận bù).
+- `/api/purchase-invoices`: Draft CRUD, `from-purchase-receipt/:prId` (dòng giữ link PR + PO), `submit` (`outstanding_amount` = `grand_total`, cộng `billed_qty` dòng PR/PO, status Unpaid/Overdue), `cancel` (chặn nếu có phiếu chi).
+- Quyền: ghi = ADMIN, PURCHASE; STOCK chỉ xem PO, PR; SALES không vào.
+- Status / per_* tính bằng hàm thuần có unit test (`status.spec.ts`). Item dịch vụ (`is_stock_item = false`) không ghi sổ kho.
+- Test: `backend/test/buying.e2e-spec.ts` (28 bài: PO, PR từng phần / vượt / sai NCC / PO đóng, PINV, chặn cancel ngược chiều, trả hàng theo giá gốc, nhận bù, 2 PR song song, bất biến Bin = Σ SLE).
+
 ### 5.6 Selling – Order to Cash
 ```
 SO ──► DN (kho −) ──► SINV (phải thu +) ──► PE Receive (phải thu −)
