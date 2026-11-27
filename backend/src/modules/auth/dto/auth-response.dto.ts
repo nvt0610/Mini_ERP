@@ -33,10 +33,4 @@ export class UsersPage {
   page_size!: number;
 }
 
-export class ErrorResponse {
-  /** @example 401 */
-  statusCode!: number;
-
-  /** @example Email hoặc mật khẩu không đúng */
-  message!: string | string[];
-}
+export { ErrorResponse } from '../../../common/dto/response.dto';

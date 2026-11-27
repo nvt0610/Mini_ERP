@@ -81,6 +81,8 @@ Mỗi DocType một thư mục con: `<doctype>.module.ts`, `.controller.ts`, `.s
 - Enum Prisma (`Role`, status...) khai báo tay: `@ApiProperty({ enum: X, enumName: 'X', isArray? })` — plugin không tự suy được.
 - Query DTO có default → `@ApiPropertyOptional` (nếu không Swagger báo là bắt buộc).
 - Plugin chỉ chạy qua `nest build` / `nest start`; Jest không cần.
+- Helper sẵn có (`src/common/swagger/crud-docs.ts`): `@ApiCrudController(tag)`, `@ApiList(View, label)`, `@ApiGetOne`, `@ApiCreate`, `@ApiUpdate`, `@ApiRemove`, `rolesLabel()`; `PageOf(View)` (`src/common/dto/response.dto.ts`) sinh schema trang `{ data, total, page, page_size }`; `ErrorResponse`, `AuditView` dùng chung.
+- Master data mẫu (`src/modules/master`): bảng cùng cấu trúc dùng controller sinh từ factory (`named-master.ts`, `party.controllers.ts`) — thêm bảng tương tự thì thêm 1 cấu hình, không chép CRUD. List query dùng `ListQueryDto` (`page`, `page_size`, `q`, `disabled`) + `pageArgs()`, `contains()`; lỗi ghi qua `throwWriteError()`; số thập phân qua `@IsMoney()` / `@IsQty()`.
 
 ## 4. Auth & phân quyền
 

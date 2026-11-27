@@ -80,6 +80,13 @@ Login JWT + refresh token (lưu hash, revoke được). Guard theo danh sách ro
 ### 5.3 Master Data
 Item (`item_code`, group, uom, `is_stock_item`, `min_qty`, giá chuẩn), Item Group, UOM, Warehouse, Customer, Supplier. Đã có giao dịch → chỉ `disabled`, không xoá.
 
+*Đã làm* (`backend/src/modules/master`): CRUD `/api/item-groups`, `/api/uoms`, `/api/warehouses`, `/api/items`, `/api/customers`, `/api/suppliers`, `/api/modes-of-payment` (GET danh sách có `page`, `page_size`, `q` tìm kiếm, `disabled`; GET/PATCH/DELETE theo id).
+- Đọc: mọi user đã đăng nhập. Ghi theo `MiniERP_Roles.md`: Item/Item Group/UOM/Warehouse → STOCK; Customer → SALES; Supplier → PURCHASE; Mode of Payment → chỉ ADMIN.
+- Xoá chỉ được khi chưa được dùng ở đâu (FK RESTRICT) → 409 kèm gợi ý disable. Trùng tên/mã → 409.
+- Item: `item_code` không sửa được; đã có sổ kho thì không đổi `uom_id` / `is_stock_item` (giống ERPNext). Số tiền/số lượng nhận số hoặc chuỗi, trả về dạng chuỗi.
+- Seed thêm Mode of Payment `Cash`, `Bank Transfer`.
+- Test: `backend/test/master.e2e-spec.ts` (phân quyền từng role, CRUD, validate, chặn xoá/sửa). Swagger có schema request/response đầy đủ.
+
 ### 5.4 Stock
 - Chỉ **PR, DN, Stock Entry** làm đổi tồn.
 - Submit: lock `bin` (`SELECT … FOR UPDATE`) → chặn tồn âm khi xuất → tính Moving Average → ghi SLE (`actual_qty ±`, `valuation_rate`, `voucher_*`) → cập nhật Bin.

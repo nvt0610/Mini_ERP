@@ -4,10 +4,16 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { RequestContextMiddleware } from './common/context/request-context.middleware';
 import { AuthModule } from './modules/auth/auth.module';
+import { MasterModule } from './modules/master/master.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuthModule],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    PrismaModule,
+    AuthModule,
+    MasterModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })

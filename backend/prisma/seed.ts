@@ -9,7 +9,20 @@ import { hashPassword } from '../src/modules/auth/password';
 
 const prisma = new PrismaClient();
 
+/** Phương thức thanh toán mặc định (docs/MiniERP_Schema.md mục 6). */
+async function seedModesOfPayment(): Promise<void> {
+  for (const name of ['Cash', 'Bank Transfer']) {
+    await prisma.modeOfPayment.upsert({
+      where: { name },
+      create: { name },
+      update: {},
+    });
+  }
+}
+
 async function main(): Promise<void> {
+  await seedModesOfPayment();
+
   const email = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.SEED_ADMIN_PASSWORD;
   if (!email || !password || password.length < 8) {
