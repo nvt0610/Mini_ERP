@@ -67,7 +67,7 @@ Login JWT + refresh token (lưu hash, revoke được). Guard theo danh sách ro
 - Tắt user, đổi role, đổi mật khẩu → thu hồi refresh token của user đó. Access token cũ còn hiệu lực tới khi hết 15 phút.
 - Luôn còn ít nhất 1 ADMIN đang hoạt động (khoá dòng khi sửa, an toàn khi 2 request song song).
 - ADMIN đầu tiên: `npm run prisma:seed` (đọc `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` trong `.env`).
-- Chưa làm: giới hạn số lần đăng nhập sai (rate limit).
+- Rate limit `login` / `refresh` theo IP (`AUTH_RATE_LIMIT`, mặc định 10 lần/phút → 429); helmet; biến môi trường được kiểm tra lúc khởi động (`src/config/env.validation.ts`).
 
 **Swagger (tài liệu + thử API):** chạy `npm run start:dev` rồi mở `http://localhost:3000/api/docs`. Login → copy `access_token` → bấm **Authorize**. OpenAPI JSON ở `/api/docs-json` (dùng sinh client TypeScript cho FE). Tắt khi `NODE_ENV=production` hoặc `SWAGGER_ENABLED=false`.
 
@@ -195,6 +195,8 @@ Master Data (+ Stock Entry Receipt làm tồn đầu kỳ)
 | 6 | Payment + trạng thái hoá đơn *(có thể lùi)* |
 | 7 | BullMQ + Notification + báo cáo |
 | 8 | Test (giá vốn, submit/cancel), CI, deploy, README |
+
+*Tuần 8 đã làm:* `docker-compose.yml` (Postgres + Redis + backend, tự chạy migration), `backend/Dockerfile` nhiều tầng, GitHub Actions `.github/workflows/ci.yml` (lint, build, unit, e2e với Postgres service; build frontend), `README.md`, seed demo (`npm run seed:demo`). Docker chưa chạy thử trên máy dev (Docker daemon tắt) — CI là nơi kiểm đầu tiên.
 
 ## 8. Chừa đường mở rộng
 - Query qua repository/service → sau thêm filter `company_id` (SaaS) 1 chỗ; request context gom 1 chỗ.

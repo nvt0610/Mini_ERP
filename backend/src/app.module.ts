@@ -1,5 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { validateEnv } from './config/env.validation';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { RequestContextMiddleware } from './common/context/request-context.middleware';
@@ -15,7 +17,17 @@ import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    // Chống dò mật khẩu: giới hạn số lần gọi login/refresh theo IP (áp ở AuthController).
+    ThrottlerModule.forRootAsync({
+      useFactory: () => [
+        {
+          name: 'auth',
+          ttl: 60_000,
+          limit: Number(process.env.AUTH_RATE_LIMIT || 10),
+        },
+      ],
+    }),
     PrismaModule,
     JobsModule,
     NotificationModule,

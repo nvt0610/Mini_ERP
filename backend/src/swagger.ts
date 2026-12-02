@@ -5,13 +5,13 @@ export const SWAGGER_PATH = 'api/docs';
 
 /**
  * Swagger UI tại /api/docs, OpenAPI JSON tại /api/docs-json (dùng để sinh client cho FE).
- * Mặc định bật; tắt khi NODE_ENV=production hoặc SWAGGER_ENABLED=false.
+ * SWAGGER_ENABLED=true/false quyết định; bỏ trống thì bật khi NODE_ENV khác production.
  */
 export function swaggerEnabled(): boolean {
-  return (
-    process.env.NODE_ENV !== 'production' &&
-    process.env.SWAGGER_ENABLED !== 'false'
-  );
+  const flag = process.env.SWAGGER_ENABLED;
+  if (flag === 'true') return true;
+  if (flag === 'false') return false;
+  return process.env.NODE_ENV !== 'production';
 }
 
 export function setupSwagger(app: INestApplication): void {

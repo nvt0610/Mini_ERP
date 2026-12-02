@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -13,11 +14,13 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { Public } from '../../common/auth/public.decorator';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { ErrorResponse, LoginResult, TokenPair } from './dto/auth-response.dto';
 import { ChangePasswordDto, LoginDto, RefreshTokenDto } from './dto/auth.dto';
@@ -34,6 +37,11 @@ export class AuthController {
 
   @Public()
   @Post('login')
+  @UseGuards(ThrottlerGuard)
+  @ApiTooManyRequestsResponse({
+    type: ErrorResponse,
+    description: 'Gọi quá nhiều lần trong 1 phút (AUTH_RATE_LIMIT, theo IP)',
+  })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Đăng nhập',
@@ -51,6 +59,11 @@ export class AuthController {
 
   @Public()
   @Post('refresh')
+  @UseGuards(ThrottlerGuard)
+  @ApiTooManyRequestsResponse({
+    type: ErrorResponse,
+    description: 'Gọi quá nhiều lần trong 1 phút (AUTH_RATE_LIMIT, theo IP)',
+  })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Làm mới token',

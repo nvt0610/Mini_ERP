@@ -1,0 +1,94 @@
+# Mini ERP — Kho & Bán hàng
+
+[![CI](https://github.com/nvt0610/Mini_ERP/actions/workflows/ci.yml/badge.svg)](https://github.com/nvt0610/Mini_ERP/actions/workflows/ci.yml)
+
+Backend quản lý kho + mua bán cho doanh nghiệp nhỏ, mô phỏng lõi **ERPNext**: vòng đời chứng từ, sổ kho, giá vốn bình quân, luồng **Procure to Pay** và **Order to Cash**, công nợ. Tên DocType / field / status giữ đúng ERPNext để sau dễ chuyển đổi.
+
+**Stack:** NestJS 11 · TypeScript · Prisma 6 · PostgreSQL 17 · Redis + BullMQ · JWT · Jest + Supertest · Docker Compose · GitHub Actions
+
+## Tính năng
+
+| Nhóm | Có gì |
+|---|---|
+| Chứng từ | Draft → Submit → Cancel (`docstatus`), submit/cancel trong **1 transaction**, cancel = đảo ngược không xoá, đánh số `PO-0001`… an toàn khi đồng thời |
+| Kho | Stock Ledger Entry + Bin, giá vốn **Moving Average**, lock Bin theo thứ tự cố định (không deadlock), chặn âm kho; Stock Entry nhập / xuất / chuyển kho |
+| Mua hàng | PO → PR (nhập kho) → PINV (phải trả) → phiếu chi; nhận từng phần, trả hàng NCC theo giá nhập gốc, đóng/mở PO |
+| Bán hàng | SO → DN (xuất kho theo giá vốn) → SINV (phải thu) → phiếu thu; khách trả hàng nhập lại theo giá vốn lúc xuất |
+| Thanh toán | 1 phiếu ↔ 1 hoá đơn, trả nhiều lần (Unpaid → Partly Paid → Paid), công nợ phải thu / phải trả theo tuổi nợ 0–30 / 31–60 / >60 |
+| Thông báo | BullMQ: cảnh báo tồn dưới mức tối thiểu, đánh dấu + báo hoá đơn quá hạn hằng ngày; API thông báo in-app |
+| Bảo mật | JWT + refresh token xoay vòng (phát hiện token bị dùng lại), 4 role, 1 user nhiều role, rate limit đăng nhập, helmet, kiểm tra env khi khởi động |
+
+## Chạy nhanh bằng Docker
+
+```bash
+cp .env.example .env          # đặt JWT_ACCESS_SECRET (>= 32 ký tự)
+docker compose up -d --build  # Postgres + Redis + backend, tự chạy migration
+```
+
+Swagger: <http://localhost:3000/api/docs>. Tạo ADMIN đầu tiên và dữ liệu demo (từ máy host, trỏ vào Postgres của compose ở cổng 5433):
+
+```bash
+cd backend
+DATABASE_URL="postgresql://postgres:postgres@localhost:5433/mini_erp" \
+SEED_ADMIN_EMAIL=admin@minierp.local SEED_ADMIN_PASSWORD=<mật khẩu> \
+SEED_DEMO_PASSWORD=<mật khẩu> sh -c "npm ci && npm run prisma:seed && npm run seed:demo"
+```
+
+## Chạy để phát triển
+
+Cần Node 22 và PostgreSQL. Redis không bắt buộc: không có `REDIS_URL` thì job nền chạy ngay sau commit.
+
+```bash
+cd backend
+cp .env.example .env     # sửa DATABASE_URL, JWT_ACCESS_SECRET, SEED_*
+npm ci
+npx prisma migrate deploy
+npm run prisma:seed      # ADMIN đầu tiên + phương thức thanh toán
+npm run seed:demo        # tuỳ chọn: hàng, kho, khách, NCC, user mỗi role
+npm run start:dev        # http://localhost:3000/api/docs
+```
+
+Thử API: `POST /api/auth/login` → copy `access_token` → nút **Authorize** trên Swagger.
+
+## Test
+
+```bash
+cd backend
+npm test                  # unit: giá vốn, status, tuổi nợ, ngày nghiệp vụ, env
+npm run test:db:prepare   # tạo DB <tên>_test và áp migration (không xoá DB dev)
+npm run test:e2e          # e2e trên Postgres thật
+```
+
+E2E chạy app thật + DB thật, gồm: vòng đời từng chứng từ, nhận/giao/lên hoá đơn vượt số lượng, chặn cancel ngược chiều, trả hàng, **request song song** (2 lệnh xuất tranh tồn, 2 phiếu thu vượt nợ, 2 lệnh chuyển kho ngược chiều), bất biến *tồn = Σ sổ kho*, phân quyền từng role, và một bài **trọn vòng** PO → PR → PINV → phiếu chi / SO → DN → SINV → phiếu thu. CI chạy lint, build, unit và e2e mỗi lần push.
+
+## Phân quyền
+
+| Role | Làm được |
+|---|---|
+| `ADMIN` | Mọi thứ, quản lý user |
+| `STOCK` | Hàng hoá, kho, Stock Entry, xem sổ kho; xem PO/PR/SO/DN |
+| `SALES` | Khách hàng, SO, DN, SINV, phiếu thu, công nợ phải thu |
+| `PURCHASE` | Nhà cung cấp, PO, PR, PINV, phiếu chi, công nợ phải trả |
+
+Một user có thể có nhiều role (quyền = hợp các role). Chi tiết: [docs/MiniERP_Roles.md](docs/MiniERP_Roles.md).
+
+## Cấu trúc
+
+```
+backend/
+  prisma/            schema.prisma, migrations (CHECK, partial index viết tay), seed
+  src/common/        auth guard, request context, document core (naming, lock, status),
+                     jobs (BullMQ), validation, swagger helpers, ngày nghiệp vụ
+  src/modules/       auth · master · stock · buying · selling · payment · notification
+  test/              e2e theo module
+docs/                tổng quan & quyết định, schema DB, phân quyền
+.claude/skills/      quy ước dự án, nghiệp vụ chứng từ, sổ kho, bài học đã gặp
+```
+
+## Tài liệu thiết kế
+
+- [MiniERP_Overview.md](docs/MiniERP_Overview.md) — phạm vi, luồng nghiệp vụ, quyết định đã chốt, phần đã làm
+- [MiniERP_Schema.md](docs/MiniERP_Schema.md) — ERD, ràng buộc, ghi chú thiết kế
+- [MiniERP_Roles.md](docs/MiniERP_Roles.md) — ma trận phân quyền
+
+Một số quyết định đáng chú ý: không lùi ngày chứng từ (ngày = ngày submit theo giờ VN), trạng thái lưu dạng dẫn xuất và có CHECK khớp `docstatus`, loại/trạng thái lưu đúng chữ ERPNext (text + CHECK thay vì Prisma enum), `payment_type` / đối tác của phiếu thu chi suy từ hoá đơn thay vì nhận từ client.
