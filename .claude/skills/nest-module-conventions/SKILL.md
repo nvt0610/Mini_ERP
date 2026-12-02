@@ -155,6 +155,8 @@ Lỗi thật đã mắc trong dự án — kiểm tra lại từng điểm khi v
 | 12 | Test so thứ tự chuỗi có dấu ("Hà" vs "HCM") phụ thuộc collation Postgres | Dữ liệu test có thứ tự không mơ hồ (tiền tố số) |
 | 13 | Test đếm sai kỳ vọng (số SLE, số dòng) dù code đúng | Ghi chú phép tính ngay cạnh `expect` (vd. `// 2 nhập + 1 xuất = 3`) |
 | 14 | Ghi file lớn bằng heredoc bash dễ vỡ (ký tự `'`, `${}`) | Dùng tool Write cho file mới; sửa nhỏ dùng Edit / script Python có `assert count == 1` |
+| 16 | BullMQ 6 coi `ioredis` là optional peer → không cài kèm; app chỉ lỗi khi có `REDIS_URL` thật (test inline không phát hiện) | Khai báo `ioredis` trong dependencies; nhánh Redis có test riêng `jobs-redis.e2e-spec.ts` chạy trong CI |
+| 17 | Thêm migration cho View: Prisma không quản lý view | `CREATE VIEW` viết tay trong migration; sửa view = migration mới `CREATE OR REPLACE VIEW`; chọn cột cụ thể và ép `count(*)::int` (BigInt không serialize JSON) |
 | 15 | Docs lệch code sau khi đổi schema/quyết định | Mỗi module xong: cập nhật `MiniERP_Overview.md` (*Đã làm*), `MiniERP_Schema.md`, skill liên quan trong cùng commit |
 
 Quy trình mỗi module (đã chạy ổn cho Stock, Buying, Selling):

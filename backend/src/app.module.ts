@@ -11,6 +11,7 @@ import { JobsModule } from './common/jobs/jobs.module';
 import { MasterModule } from './modules/master/master.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { PaymentModule } from './modules/payment/payment.module';
+import { ReportModule } from './modules/report/report.module';
 import { SellingModule } from './modules/selling/selling.module';
 import { StockModule } from './modules/stock/stock.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -37,6 +38,7 @@ import { PrismaModule } from './prisma/prisma.module';
     BuyingModule,
     SellingModule,
     PaymentModule,
+    ReportModule,
   ],
   controllers: [AppController],
   providers: [AppService],

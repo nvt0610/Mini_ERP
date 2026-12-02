@@ -29,11 +29,22 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     env:
       # E2E dùng DB riêng: tên DB + "_test" (test/test-db-url.js)
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mini_erp?schema=public
       JWT_ACCESS_SECRET: ci-only-secret-0123456789abcdef0123456789
       APP_TIMEZONE: Asia/Ho_Chi_Minh
+      # Chỉ test/jobs-redis.e2e-spec.ts dùng; các e2e khác chạy job inline
+      TEST_REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

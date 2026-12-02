@@ -100,7 +100,7 @@ Item (`item_code`, group, uom, `is_stock_item`, `min_qty`, giá chuẩn), Item G
 - Báo cáo: `GET /api/stock/balance` (mọi role), `GET /api/stock/ledger` (ADMIN, STOCK; ẩn SLE đã huỷ; lọc item/kho/chứng từ/ngày).
 - Đã chạy thử trên server thật (DB test): giá bình quân, xuất vượt tồn, 2 lệnh xuất song song, huỷ, bất biến Bin = Σ SLE.
 - Test: `valuation.spec.ts`, `stock-entry.rules.spec.ts` (unit) và `backend/test/stock.e2e-spec.ts` (vòng đời, giá vốn, tồn âm, đồng thời, chống deadlock, cancel, báo cáo, phân quyền).
-- Chưa có: thông báo `STOCK_LOW` (chờ BullMQ, Overview 5.8).
+- Thông báo `STOCK_LOW` sau submit/cancel: xem 5.8.
 
 ### 5.5 Buying – Procure to Pay
 ```
@@ -167,12 +167,15 @@ SO ──► DN (kho −) ──► SINV (phải thu +) ──► PE Receive (ph
 - `stock.check-low`: sau submit/cancel Stock Entry, PR, DN → Bin nào tồn < `min_qty` thì báo `STOCK_LOW` cho STOCK + ADMIN. Không spam: còn thông báo chưa đọc cho cùng Bin thì không tạo thêm.
 - `invoice.refresh-overdue`: 00:05 hằng ngày (cần Redis) hoặc `POST /api/accounts/refresh-overdue` → đánh Overdue + báo `INVOICE_OVERDUE` (hoá đơn bán → SALES, mua → PURCHASE, kèm ADMIN).
 - `/api/notifications` (mọi user, chỉ của mình): danh sách + `unread_count`, `POST /:id/read`, `POST /read-all`.
-- Test: `backend/test/notification.e2e-spec.ts` (8 bài). Nhánh BullMQ thật chưa chạy thử vì máy dev chưa có Redis — sẽ kiểm khi có Docker Compose.
+- Test: `backend/test/notification.e2e-spec.ts` (8 bài, chế độ inline) + `backend/test/jobs-redis.e2e-spec.ts` (BullMQ + Redis thật: lịch 00:05 giờ VN, worker tạo STOCK_LOW) — chạy trong CI có Redis service, bỏ qua khi máy không có Redis.
 
 ### 5.9 Reports (PostgreSQL Views)
 Stock Balance (Bin), Stock Ledger (SLE), Sales/Purchase Register, Accounts Receivable/Payable (tuổi nợ 0–30, 31–60, >60).
 
 *Đã làm:* `GET /api/accounts/receivable` (ADMIN, SALES), `GET /api/accounts/payable` (ADMIN, PURCHASE) — còn nợ theo đối tác, nhóm 0–30 / 31–60 / >60 ngày tính từ hạn thanh toán (không có hạn thì từ ngày hoá đơn; hàm thuần `aging.ts` có unit test). `POST /api/accounts/refresh-overdue` (ADMIN) đánh dấu Overdue — sẽ do BullMQ chạy hằng ngày (5.8). Hiện là query trực tiếp; chuyển sang PostgreSQL View khi làm báo cáo cho Power BI.
+- **PostgreSQL View** (migration `report_views`): `v_sales_register`, `v_purchase_register`, `v_stock_balance` (kèm `below_min_qty`), `v_stock_ledger` (đã ẩn bút toán huỷ), `v_accounts_receivable`, `v_accounts_payable` (kèm `age_days` theo giờ VN) — cho Power BI đọc thẳng bằng user read-only.
+- `GET /api/reports/sales-register` (ADMIN, SALES), `GET /api/reports/purchase-register` (ADMIN, PURCHASE): đọc view, lọc ngày / đối tác / status / tìm kiếm, phân trang, kèm tổng tiền / đã trả / còn nợ của toàn bộ kết quả. Test: `backend/test/report.e2e-spec.ts`.
+- Chưa làm (cố ý): cache Redis cho báo cáo — dữ liệu còn nhỏ, query đủ nhanh; cache cần cơ chế xoá khi chứng từ thay đổi.
 
 ## 6. Flow tổng
 ```
