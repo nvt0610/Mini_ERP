@@ -1,7 +1,7 @@
 # Mini ERP – Tiến độ dự án
 
 > Bản tóm tắt cho người/AI mới vào dự án: đang ở đâu, còn gì, đích cuối là gì. Cập nhật: 2026-12-05.
-> Đọc tiếp: [MiniERP_Overview.md](MiniERP_Overview.md) (tài liệu chính) · [MiniERP_Schema.md](MiniERP_Schema.md) · [MiniERP_Roles.md](MiniERP_Roles.md) · [todo/todo.md](todo/todo.md) (việc còn lại backend).
+> Đọc tiếp: [MiniERP_Overview.md](MiniERP_Overview.md) (tài liệu chính) · [MiniERP_Schema.md](MiniERP_Schema.md) · [MiniERP_Roles.md](MiniERP_Roles.md) · [todo/todo.md](todo/todo.md) (việc còn lại) · [MiniERP_Frontend_Pages.md](MiniERP_Frontend_Pages.md) (danh sách trang FE).
 
 ## 1. Mục tiêu cuối cùng
 
@@ -63,7 +63,7 @@ Mốc commit chính (mới nhất ở trên):
 ## 4. Bước tiếp theo (theo thứ tự)
 
 1. **Deploy backend.** User chọn nơi chạy, sau đó: Postgres + Redis, biến môi trường production, `seed:prod` + `seed:demo:prod` + `seed:demo-docs:prod`, HTTPS. Chi tiết xem `todo/todo.md`.
-2. **Frontend.** Đăng nhập, master data, chứng từ (Draft/Submit/Cancel, "tạo từ" chứng từ trước), tồn kho, công nợ, thông báo. Gọi API qua Swagger/OpenAPI, phân quyền ẩn/hiện theo role.
+2. **Frontend.** 27 trang theo [MiniERP_Frontend_Pages.md](MiniERP_Frontend_Pages.md) (route, quyền, API, tình huống, thứ tự làm). Trước màn chứng từ cần bổ sung "API cho FE" trong `todo/todo.md`.
 3. **Deploy frontend**, đặt `CORS_ORIGIN`, cập nhật README với link demo + tài khoản demo.
 4. (Tuỳ chọn) Dashboard Power BI, cache báo cáo khi có số đo chậm, đa công ty (`company_id`).
 

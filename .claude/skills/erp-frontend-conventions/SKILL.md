@@ -5,7 +5,7 @@ description: Quy ước code frontend Mini ERP (React 19 + Vite + TypeScript, th
 
 # Frontend Conventions (Mini ERP)
 
-> Đọc trước: `docs/MiniERP_Overview.md` (nghiệp vụ), `docs/MiniERP_Roles.md` (ma trận quyền — nguồn sự thật cho ẩn/hiện), `docs/todo/todo.md`.
+> Đọc trước: `docs/MiniERP_Frontend_Pages.md` (danh sách trang: route, quyền, API, tình huống — làm trang nào thì bám mục đó), `docs/MiniERP_Overview.md` (nghiệp vụ), `docs/MiniERP_Roles.md` (ma trận quyền — nguồn sự thật cho ẩn/hiện), `docs/todo/todo.md`.
 > Màn chứng từ (PO/PR/PINV/SO/DN/SINV/PE/STE) xem thêm skill `erp-document-ui`.
 > Skill chung đi kèm: `shadcn`, `tanstack-query-expert`, `frontend-architecture`, `frontend-data-contracts`, `zod-validation-expert`, `react-ui-patterns`, `vitest-skill`, `playwright-skill`. Khi skill chung mâu thuẫn với file này → **file này thắng**.
 

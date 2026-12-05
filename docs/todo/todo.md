@@ -10,7 +10,7 @@
   - `stock/balance`: trả `min_qty`, `below_min_qty`, lọc `below_min=true`
   - Filter danh sách chứng từ: `from_date`/`to_date`, `status` nhiều giá trị, lọc theo chứng từ nguồn, `outstanding=true` cho hoá đơn
   - (Tuỳ chọn) `GET /reports/dashboard`
-- [ ] **Frontend** (skill `erp-frontend-conventions`, `erp-document-ui`) — React 19 + Vite, shadcn/ui, TanStack Query, RHF + Zod, openapi-fetch
+- [ ] **Frontend** — đặc tả trang: `docs/MiniERP_Frontend_Pages.md` (skill `erp-frontend-conventions`, `erp-document-ui`) — React 19 + Vite, shadcn/ui, TanStack Query, RHF + Zod, openapi-fetch
   1. Khung + đăng nhập + layout theo role · 2. Master data · 3. Chứng từ mua → bán · 4. Thu/chi, công nợ · 5. Tồn kho, sổ kho, báo cáo · 6. Dashboard, quản trị user
 - [ ] **Deploy** — **cần user chọn** nơi chạy (VPS tự quản / Render / Fly.io…) + tài khoản.
   - Postgres + Redis managed (hoặc chạy chung `docker-compose.yml` trên VPS)

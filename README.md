@@ -94,6 +94,7 @@ docs/                tổng quan & quyết định, schema DB, phân quyền, ti
 ## Tài liệu thiết kế
 
 - [MiniERP_Progress.md](docs/MiniERP_Progress.md) — tiến độ: đã xong gì, còn gì, mục tiêu cuối
+- [MiniERP_Frontend_Pages.md](docs/MiniERP_Frontend_Pages.md) — danh sách trang frontend: route, quyền, API, tình huống
 - [MiniERP_Overview.md](docs/MiniERP_Overview.md) — tài liệu chính: ý tưởng, phạm vi, nghiệp vụ từng module, vận hành, quyết định đã chốt
 - [MiniERP_Schema.md](docs/MiniERP_Schema.md) — ERD, ràng buộc, ghi chú thiết kế
 - [docs/todo/todo.md](docs/todo/todo.md) — việc còn lại
