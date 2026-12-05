@@ -29,7 +29,7 @@ Một hệ thống **Mini ERP kho + mua bán** chạy thật trên mạng, làm 
 | 11 | Chất lượng: unit + e2e, Swagger đầy đủ, CI GitHub Actions | ✅ Xong |
 | 12 | Vận hành: Docker Compose, log có request id, graceful shutdown, kiểm tra env, seed demo | ✅ Xong |
 | 13 | **Deploy** backend lên server thật | ⏳ Chờ chọn nơi chạy (VPS / Render / Fly.io…) + tài khoản |
-| 14 | **Frontend** (React 19 + Vite) | 🔄 Phase 1 (MVP skeleton) code xong: theme, layout, auth, 27 trang gọi API thật; còn chạy Playwright → Phase 2 hoàn thiện trang |
+| 14 | **Frontend** (React 19 + Vite) | 🔄 Phase 1 xong (`31adacb`). Phase 2 code xong: form + nút Submit/Cancel/Close/Tạo tiếp/Trả hàng cho 8 chứng từ, thu/chi, user, dashboard, CSV, in, Ctrl+K; còn Phase 3 (Playwright, deploy) |
 | 15 | Dashboard Power BI trên các view `v_*` | ⏸ Tuỳ chọn, backend đã sẵn sàng |
 
 ## 3. Tiến độ hiện tại

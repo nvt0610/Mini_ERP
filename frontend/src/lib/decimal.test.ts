@@ -19,3 +19,15 @@ describe('decimal', () => {
     expect(formatPercent('45.50')).toBe('45,5%')
   })
 })
+
+describe('isMoneyStr / isQtyStr (khớp validator backend)', () => {
+  it('giới hạn chữ số lẻ', async () => {
+    const { isMoneyStr, isQtyStr } = await import('./decimal')
+    expect(isMoneyStr('1250000.25')).toBe(true)
+    expect(isMoneyStr('1.255')).toBe(false)
+    expect(isQtyStr('1.255')).toBe(true)
+    expect(isQtyStr('1.2555')).toBe(false)
+    expect(isQtyStr('-1')).toBe(false)
+    expect(isQtyStr('1234567890123456')).toBe(false) // 16 chữ số nguyên
+  })
+})

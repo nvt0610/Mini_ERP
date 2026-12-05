@@ -3,6 +3,7 @@
 @import '@fontsource-variable/inter';
 @import './tokens.css';
 @import './themes.css';
+@import './print.css';
 
 @custom-variant dark (&:is(.dark *));
 

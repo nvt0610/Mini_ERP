@@ -2,7 +2,7 @@
 
 > Đọc cùng: [../MiniERP_Frontend_Pages.md](../MiniERP_Frontend_Pages.md) (đặc tả 27 trang P01–P27) · skill `erp-frontend-conventions`, `erp-document-ui`, `shadcn`, `frontend-architecture`, `frontend-data-contracts`, `tanstack-query-expert`, `zod-validation-expert`, `react-ui-patterns`, `vitest-skill`, `playwright-skill`.
 > Làm xong mục nào: đánh `[x]` + commit. Cập nhật lần cuối: 2026-12-05.
-> **Hiện trạng:** Phase 1 đã code xong (lint, typecheck, 34 test Vitest, build xanh; đã thử tay trên trình duyệt với tài khoản demo). Bước tiếp: chạy Playwright smoke rồi sang Phase 2.
+> **Hiện trạng:** Phase 1 xong (commit `31adacb`). Phase 2 đã code hết (2026-12-05): form + nút chứng từ, trả hàng, thu/chi, user, công nợ drill-down, dashboard đủ khối, CSV, in, Ctrl+K; đã thử tay luồng mua, luồng bán (SO → DN giao một phần → Đóng/Mở lại, Huỷ bị chặn → SINV → phiếu thu đủ → khách trả hàng), phiếu kho, dashboard, CSV. Còn: thử tay trang ADMIN, rồi Phase 3 (Playwright, a11y, code-split, deploy).
 > Endpoint/DTO dưới đây lấy từ OpenAPI thật của backend (`/api/docs-json`, 130 endpoint) — tên DTO = tên schema mà `openapi-typescript` sinh ra.
 
 ## 0. Ba phase
@@ -228,24 +228,26 @@ Bộ chứng từ ở Phase 1 dựng **một lần** qua `DocConfig` (`erp-docum
 ## 5. Phase 2 — Hoàn thiện trang
 
 ### 2A. Bộ chứng từ (theo `erp-document-ui`)
-- [ ] `DocForm` (RHF + Zod theo DTO mục 3.2, `useFieldArray` cho dòng, tổng ước tính bằng `decimal.js`), route `/new` + Draft sửa tại `/:id`.
-- [ ] `DocToolbar`: Lưu (`POST`/`PUT`), Xoá (`DELETE`), Submit/Cancel (`POST /{id}/submit|cancel`), Close/Reopen (PO/SO).
-- [ ] Nút Tạo tiếp: `POST /purchase-receipts/from-purchase-order/{poId}`, `POST /purchase-invoices/from-purchase-receipt/{prId}`, `POST /delivery-notes/from-sales-order/{soId}`, `POST /sales-invoices/from-delivery-note/{dnId}` → điều hướng tới Draft mới.
-- [ ] Dialog Trả hàng: `POST /purchase-receipts/{id}/make-return` (`MakeReturnDto`), `POST /delivery-notes/{id}/make-return` (`MakeSalesReturnDto`).
-- [ ] Khối Liên kết: `GET /<doc>/{id}/connections`; "từ PO-0001" trên dòng (`*_item.parent`).
-- [ ] Thứ tự: P16 → P05 → P06 → P07 → P08 → P09 → P10.
-- [ ] DN/SO: tồn hiện có cạnh ô qty (`GET /stock/balance?item_id&warehouse_id`).
+- [x] `DocForm` (RHF + Zod theo DTO mục 3.2, `useFieldArray` cho dòng, tổng ước tính bằng `decimal.js`), route `/new` + Draft sửa tại `/:id`.
+- [x] `DocActions` (thay DocToolbar): Lưu (`POST`/`PUT`), Xoá (`DELETE`), Submit/Cancel (`POST /{id}/submit|cancel`), Close/Reopen (PO/SO).
+- [x] Nút Tạo tiếp: `POST /purchase-receipts/from-purchase-order/{poId}`, `POST /purchase-invoices/from-purchase-receipt/{prId}`, `POST /delivery-notes/from-sales-order/{soId}`, `POST /sales-invoices/from-delivery-note/{dnId}` → điều hướng tới Draft mới.
+- [x] Dialog Trả hàng: `POST /purchase-receipts/{id}/make-return` (`MakeReturnDto`), `POST /delivery-notes/{id}/make-return` (`MakeSalesReturnDto`).
+- [x] Khối Liên kết: `GET /<doc>/{id}/connections`; "từ PO-0001" trên dòng (`*_item.parent`).
+- [x] Thứ tự: P16 → P05 → P06 → P07 → P08 → P09 → P10.
+- [x] DN/SO/phiếu kho xuất: tồn hiện có cạnh ô qty (`GET /stock/balance?item_id&warehouse_id`).
+
+> File: `components/erp/doc/{DocForm,DocActions,ReturnDialog,form-values,use-doc-save}.ts(x)`; cấu hình `form` / `actions` / `editable` trong `modules/*/configs.tsx`; phiếu thu/chi `modules/payment/PaymentEntryForm.tsx`; người dùng `modules/admin/UserForms.tsx`. Phiếu trả (is_return) Draft không sửa được (backend chặn) → chỉ Xoá/Submit.
 
 ### 2B. Thu chi, công nợ
-- [ ] P11 form: chọn hoá đơn `GET /sales-invoices|purchase-invoices?outstanding=true&q=`, `POST/PUT /payment-entries`, submit/cancel; nút "Tạo phiếu thu/chi" trên hoá đơn mở form điền sẵn.
-- [ ] P12/P13: drill-down khách/NCC → hoá đơn còn nợ (`?customer_id=&outstanding=true`); ADMIN `POST /accounts/refresh-overdue`.
+- [x] P11 form: chọn hoá đơn `GET /sales-invoices|purchase-invoices?outstanding=true&q=`, `POST/PUT /payment-entries`, submit/cancel; nút "Tạo phiếu thu/chi" trên hoá đơn mở form điền sẵn.
+- [x] P12/P13: drill-down khách/NCC → hoá đơn còn nợ (`?customer_id=&outstanding=true`); ADMIN `POST /accounts/refresh-overdue`.
 
 ### 2C. Còn lại
-- [ ] P02 đủ khối (Việc cần làm, Chờ xử lý, tạo nhanh); nếu làm `GET /reports/dashboard` thì thay các lời gọi song song.
-- [ ] P03 điều hướng theo `ref_doctype` (hoá đơn, `Bin` → `/stock/balance?bin_id=`, Integrity).
-- [ ] P26 tạo/sửa user, khoá, đặt lại mật khẩu (`POST /users`, `PATCH /users/{id}`, `PUT /users/{id}/password`).
-- [ ] P17/P18 xuất CSV phía FE; in hoá đơn (`print.css`).
-- [ ] `CommandMenu` Ctrl+K.
+- [x] P02 đủ khối (Việc cần làm, Chờ xử lý, tạo nhanh); nếu làm `GET /reports/dashboard` thì thay các lời gọi song song.
+- [x] P03 điều hướng theo `ref_doctype` (hoá đơn, `Bin` → `/stock/balance?bin_id=`, Integrity).
+- [x] P26 tạo/sửa user, khoá, đặt lại mật khẩu (`POST /users`, `PATCH /users/{id}`, `PUT /users/{id}/password`).
+- [x] P17/P18 xuất CSV phía FE (toàn bộ kết quả lọc, BOM cho Excel); in hoá đơn/phiếu thu chi (`print.css`, nút In khi đã duyệt).
+- [x] `CommandMenu` Ctrl+K (nhảy trang + tạo nhanh, lọc theo quyền).
 
 ## 6. Phase 3 — Chất lượng & deploy
 - [ ] Playwright 14 luồng (Pages mục 4) + ma trận quyền (Pages mục 5) với 4 tài khoản demo.

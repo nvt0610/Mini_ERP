@@ -1,0 +1,37 @@
+/* In chứng từ bằng trình duyệt (Ctrl+P / nút In). Ẩn khung app ở AppShell bằng class print:hidden. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: white !important;
+    color: black !important;
+    font-size: 11pt;
+  }
+  /* Luôn in bản sáng, kể cả đang dùng theme tối (trình duyệt không in nền → chữ sáng sẽ mất). */
+  .dark {
+    color-scheme: light;
+    --background: white;
+    --foreground: oklch(0.2 0 0);
+    --card: white;
+    --card-foreground: oklch(0.2 0 0);
+    --muted: oklch(0.96 0 0);
+    --muted-foreground: oklch(0.45 0 0);
+    --border: oklch(0.85 0 0);
+  }
+  * {
+    box-shadow: none !important;
+  }
+  table {
+    break-inside: auto;
+  }
+  tr {
+    break-inside: avoid;
+  }
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+}

@@ -5,15 +5,18 @@ import type { ListQuery } from '@/api/types'
 
 export type RegisterQuery = ListQuery<'/api/reports/sales-register'>
 
+export function fetchRegister(kind: 'sales' | 'purchase', q: RegisterQuery) {
+  return unwrap(
+    kind === 'sales'
+      ? client.GET('/api/reports/sales-register', { params: { query: q } })
+      : client.GET('/api/reports/purchase-register', { params: { query: q } }),
+  )
+}
+
 export function useRegister(kind: 'sales' | 'purchase', q: RegisterQuery) {
   return useQuery({
     queryKey: [`${kind}-register`, cleanQuery(q)],
-    queryFn: () =>
-      unwrap(
-        kind === 'sales'
-          ? client.GET('/api/reports/sales-register', { params: { query: q } })
-          : client.GET('/api/reports/purchase-register', { params: { query: q } }),
-      ),
+    queryFn: () => fetchRegister(kind, q),
     placeholderData: keepPreviousData,
   })
 }

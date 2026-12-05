@@ -22,6 +22,8 @@ type PINV = S['PurchaseInvoiceView']
 type SrcRef = { parent: { id: string; name: string } } | null
 
 const supplierParty = { key: 'supplier_id' as const, label: 'Nhà cung cấp', source: supplierLink }
+const supplierField = { field: 'supplier_id' as const, label: 'Nhà cung cấp', source: supplierLink }
+const lines = (n: number) => `${n} dòng hàng`
 
 export const poConfig: IDocConfig<PO, PO['items'][number]> = {
   path: '/purchase-orders',
@@ -57,6 +59,24 @@ export const poConfig: IDocConfig<PO, PO['items'][number]> = {
     qtyCol('Đã trả', (r) => r.returned_qty),
   ],
   connections: true,
+  form: {
+    party: supplierField,
+    date: { field: 'schedule_date', label: 'Dự kiến nhận hàng' },
+    line: { warehouse: true, rate: 'buying' },
+  },
+  actions: {
+    closable: true,
+    submitHint: (d) => `Đơn ${d.name} (${lines(d.items.length)}) sẽ chờ nhận hàng và lập hoá đơn. Sau khi Submit không sửa được.`,
+    next: [
+      {
+        label: 'Tạo phiếu nhập',
+        show: (d) => ['To Receive and Bill', 'To Receive'].includes(d.status ?? ''),
+        endpoint: (id) => `/api/purchase-receipts/from-purchase-order/${id}`,
+        to: '/purchase-receipts',
+        invalidate: 'purchase-receipts',
+      },
+    ],
+  },
 }
 
 export const prConfig: IDocConfig<PR, PR['items'][number]> = {
@@ -100,8 +120,13 @@ export const prConfig: IDocConfig<PR, PR['items'][number]> = {
           },
         ]
       : []),
-    { label: 'Đã lập hoá đơn', value: <Progress value={d.per_billed} /> },
-    { label: 'Đã trả', value: <Progress value={d.per_returned} /> },
+    // Phiếu trả không có tiến độ lập HĐ / trả.
+    ...(d.is_return
+      ? []
+      : [
+          { label: 'Đã lập hoá đơn', value: <Progress value={d.per_billed} /> },
+          { label: 'Đã trả', value: <Progress value={d.per_returned} /> },
+        ]),
   ],
   items: (d) => d.items,
   itemColumns: [
@@ -111,6 +136,27 @@ export const prConfig: IDocConfig<PR, PR['items'][number]> = {
     qtyCol('Đã trả', (r) => r.returned_qty),
   ],
   connections: true,
+  form: {
+    party: supplierField,
+    line: { warehouse: true, rate: 'buying', source: { field: 'purchase_order_item_id', view: 'purchase_order_item', label: 'từ' } },
+  },
+  editable: (d) => !d.is_return,
+  actions: {
+    makeReturn: true,
+    submitHint: (d) =>
+      d.is_return
+        ? `Xuất trả ${lines(d.items.length)} cho nhà cung cấp — tồn kho sẽ giảm.`
+        : `Nhập kho ${lines(d.items.length)} — tồn kho và giá vốn sẽ cập nhật.`,
+    next: [
+      {
+        label: 'Tạo hoá đơn mua',
+        show: (d) => !d.is_return && d.status === 'To Bill',
+        endpoint: (id) => `/api/purchase-invoices/from-purchase-receipt/${id}`,
+        to: '/purchase-invoices',
+        invalidate: 'purchase-invoices',
+      },
+    ],
+  },
 }
 
 export const pinvConfig: IDocConfig<PINV, PINV['items'][number]> = {
@@ -144,4 +190,14 @@ export const pinvConfig: IDocConfig<PINV, PINV['items'][number]> = {
     sourceCol('Từ đơn mua', (r) => r.purchase_order_item as SrcRef, '/purchase-orders'),
   ],
   connections: true,
+  form: {
+    party: supplierField,
+    date: { field: 'due_date', label: 'Hạn thanh toán' },
+    line: { rate: 'buying', source: { field: 'purchase_receipt_item_id', view: 'purchase_receipt_item', label: 'từ' } },
+  },
+  actions: {
+    submitHint: (d) => `Ghi nhận công nợ phải trả cho ${d.supplier.supplier_name}.`,
+    payment: { doctype: 'Purchase Invoice', label: 'Tạo phiếu chi', perm: 'payment-pay' },
+  },
+  print: { title: 'Hoá đơn mua hàng' },
 }

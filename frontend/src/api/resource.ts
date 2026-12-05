@@ -27,8 +27,20 @@ export function cleanQuery(q: object | undefined): Record<string, unknown> | und
   return out
 }
 
-export function invalidateResource(qc: QueryClient, key: string): Promise<unknown> {
-  return Promise.all([key, ...(RELATED[key] ?? [])].map((k) => qc.invalidateQueries({ queryKey: [k] })))
+/** Làm mới resource + resource liên quan. `deletedId`: bỏ qua chi tiết/liên kết của bản ghi vừa xoá (tránh gọi lại → 404). */
+export function invalidateResource(qc: QueryClient, key: string, deletedId?: string): Promise<unknown> {
+  if (deletedId) {
+    qc.removeQueries({ queryKey: [key, 'detail', deletedId] })
+    qc.removeQueries({ queryKey: [key, 'connections', deletedId] })
+  }
+  return Promise.all(
+    [key, ...(RELATED[key] ?? [])].map((k) =>
+      qc.invalidateQueries({
+        queryKey: [k],
+        predicate: (q) => !deletedId || q.queryKey[2] !== deletedId,
+      }),
+    ),
+  )
 }
 
 export interface IResourceOptions {
@@ -67,9 +79,12 @@ export function resource<TView, TQuery extends object = object, TCreate = unknow
       queryFn: () => unwrap<TView>(loose.GET(`${base}/${id}`)),
     })
 
-  function useMutate<TVars, TOut>(fn: (v: TVars) => Promise<TOut>) {
+  function useMutate<TVars, TOut>(fn: (v: TVars) => Promise<TOut>, remove = false) {
     const qc = useQueryClient()
-    return useMutation({ mutationFn: fn, onSuccess: () => invalidateResource(qc, key) })
+    return useMutation({
+      mutationFn: fn,
+      onSuccess: (_d, v) => invalidateResource(qc, key, remove ? (v as string) : undefined),
+    })
   }
 
   return {
@@ -89,10 +104,15 @@ export function resource<TView, TQuery extends object = object, TCreate = unknow
     useCreate: () => useMutate((body: TCreate) => unwrap<TView>(loose.POST(base, { body }))),
     useUpdate: () =>
       useMutate(({ id, body }: { id: string; body: TUpdate }) => unwrap<TView>(loose[update](`${base}/${id}`, { body }))),
-    useRemove: () => useMutate((id: string) => unwrap<void>(loose.DELETE(`${base}/${id}`))),
+    useRemove: () => useMutate((id: string) => unwrap<void>(loose.DELETE(`${base}/${id}`)), true),
     /** POST /<base>/:id/<action> — submit, cancel, close, reopen. */
     useAction: (action: string) => useMutate((id: string) => unwrap<TView>(loose.POST(`${base}/${id}/${action}`))),
   }
 }
 
 export type Resource<TView, TQuery extends object = object> = ReturnType<typeof resource<TView, TQuery>>
+
+/** POST tới đường dẫn động (tạo tiếp, make-return…). */
+export function postPath<T>(path: string, body?: unknown): Promise<T> {
+  return unwrap<T>(loose.POST(path, body === undefined ? undefined : { body }))
+}

@@ -22,6 +22,8 @@ type SINV = S['SalesInvoiceView']
 type SrcRef = { parent: { id: string; name: string } } | null
 
 const customerParty = { key: 'customer_id' as const, label: 'Khách hàng', source: customerLink }
+const customerField = { field: 'customer_id' as const, label: 'Khách hàng', source: customerLink }
+const lines = (n: number) => `${n} dòng hàng`
 
 export const soConfig: IDocConfig<SO, SO['items'][number]> = {
   path: '/sales-orders',
@@ -57,6 +59,24 @@ export const soConfig: IDocConfig<SO, SO['items'][number]> = {
     qtyCol('Khách trả', (r) => r.returned_qty),
   ],
   connections: true,
+  form: {
+    party: customerField,
+    date: { field: 'delivery_date', label: 'Ngày giao dự kiến' },
+    line: { warehouse: true, rate: 'selling', stockHint: true },
+  },
+  actions: {
+    closable: true,
+    submitHint: (d) => `Đơn ${d.name} (${lines(d.items.length)}) sẽ chờ giao hàng và lập hoá đơn. Sau khi Submit không sửa được.`,
+    next: [
+      {
+        label: 'Tạo phiếu xuất',
+        show: (d) => ['To Deliver and Bill', 'To Deliver'].includes(d.status ?? ''),
+        endpoint: (id) => `/api/delivery-notes/from-sales-order/${id}`,
+        to: '/delivery-notes',
+        invalidate: 'delivery-notes',
+      },
+    ],
+  },
 }
 
 export const dnConfig: IDocConfig<DN, DN['items'][number]> = {
@@ -100,8 +120,13 @@ export const dnConfig: IDocConfig<DN, DN['items'][number]> = {
           },
         ]
       : []),
-    { label: 'Đã lập hoá đơn', value: <Progress value={d.per_billed} /> },
-    { label: 'Khách trả', value: <Progress value={d.per_returned} /> },
+    // Phiếu trả không có tiến độ lập HĐ / trả.
+    ...(d.is_return
+      ? []
+      : [
+          { label: 'Đã lập hoá đơn', value: <Progress value={d.per_billed} /> },
+          { label: 'Khách trả', value: <Progress value={d.per_returned} /> },
+        ]),
   ],
   items: (d) => d.items,
   itemColumns: [
@@ -111,6 +136,32 @@ export const dnConfig: IDocConfig<DN, DN['items'][number]> = {
     qtyCol('Khách trả', (r) => r.returned_qty),
   ],
   connections: true,
+  form: {
+    party: customerField,
+    line: {
+      warehouse: true,
+      rate: 'selling',
+      stockHint: true,
+      source: { field: 'sales_order_item_id', view: 'sales_order_item', label: 'từ' },
+    },
+  },
+  editable: (d) => !d.is_return,
+  actions: {
+    makeReturn: true,
+    submitHint: (d) =>
+      d.is_return
+        ? `Nhập lại kho ${lines(d.items.length)} khách trả — tồn kho sẽ tăng.`
+        : `Xuất kho ${lines(d.items.length)} — tồn kho sẽ giảm, không cho xuất âm.`,
+    next: [
+      {
+        label: 'Tạo hoá đơn bán',
+        show: (d) => !d.is_return && d.status === 'To Bill',
+        endpoint: (id) => `/api/sales-invoices/from-delivery-note/${id}`,
+        to: '/sales-invoices',
+        invalidate: 'sales-invoices',
+      },
+    ],
+  },
 }
 
 export const sinvConfig: IDocConfig<SINV, SINV['items'][number]> = {
@@ -144,4 +195,14 @@ export const sinvConfig: IDocConfig<SINV, SINV['items'][number]> = {
     sourceCol('Từ đơn bán', (r) => r.sales_order_item as SrcRef, '/sales-orders'),
   ],
   connections: true,
+  form: {
+    party: customerField,
+    date: { field: 'due_date', label: 'Hạn thanh toán' },
+    line: { rate: 'selling', source: { field: 'delivery_note_item_id', view: 'delivery_note_item', label: 'từ' } },
+  },
+  actions: {
+    submitHint: (d) => `Ghi nhận công nợ phải thu của ${d.customer.customer_name}.`,
+    payment: { doctype: 'Sales Invoice', label: 'Tạo phiếu thu', perm: 'payment-receive' },
+  },
+  print: { title: 'Hoá đơn bán hàng' },
 }

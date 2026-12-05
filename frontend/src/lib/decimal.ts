@@ -38,3 +38,8 @@ export function formatQty(v: DecimalLike): string {
 export function formatPercent(v: DecimalLike): string {
   return `${qty.format(Number(dec(v).toDecimalPlaces(1).toFixed(1)))}%`
 }
+
+/** Khớp validator backend (common/validation/decimal.ts): ≤15 chữ số nguyên, tiền ≤2 / qty ≤3 chữ số thập phân. */
+export const isDecimalStr = (v: string, scale: number) => new RegExp(`^[0-9]{1,15}([.][0-9]{1,${scale}})?$`).test(v.trim())
+export const isMoneyStr = (v: string) => isDecimalStr(v, 2)
+export const isQtyStr = (v: string) => isDecimalStr(v, 3)

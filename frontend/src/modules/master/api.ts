@@ -51,3 +51,7 @@ export const supplierLink: ILinkSource<S['SupplierView']> = {
   getLabel: (r) => r.supplier_name,
   hasDisabled: true,
 }
+export const modeOfPaymentLink: ILinkSource<S['ModeOfPaymentView']> = {
+  ...modesOfPayment,
+  getLabel: (r) => r.name,
+}

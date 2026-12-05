@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
 import { RequireAuth, RequirePerm } from '@/auth/guards'
-import { ComingSoon } from '@/components/erp/ComingSoon'
 import { AccountPage } from '@/modules/account/AccountPage'
 import { LoginPage } from '@/modules/account/LoginPage'
+import { UserCreatePage } from '@/modules/admin/UserForms'
 import { UserDetailPage, UsersPage } from '@/modules/admin/UsersPage'
 import * as buying from '@/modules/buying/pages'
 import { DashboardPage } from '@/modules/dashboard/DashboardPage'
@@ -31,8 +31,8 @@ function page(path: string, element: ReactNode): RouteObject {
   }
 }
 
-/** Chứng từ: list + /new (Phase 2) + /:id. */
-function doc(path: string, list: ReactNode, detail: ReactNode, singular: string): RouteObject {
+/** Chứng từ: list + /new + /:id. /new cần quyền ghi. */
+function doc(path: string, list: ReactNode, detail: ReactNode, create: ReactNode): RouteObject {
   const it = navItem(path)
   return {
     path: path.slice(1),
@@ -48,8 +48,8 @@ function doc(path: string, list: ReactNode, detail: ReactNode, singular: string)
         path: 'new',
         handle: { crumb: 'Tạo mới' },
         element: (
-          <RequirePerm perm={it.perm}>
-            <ComingSoon title={`Tạo ${singular.toLowerCase()}`} />
+          <RequirePerm perm={it.perm} action="write">
+            {create}
           </RequirePerm>
         ),
       },
@@ -81,14 +81,14 @@ export const routes: RouteObject[] = [
           page('/notifications', <NotificationsPage />),
           { path: 'account', handle: { crumb: 'Tài khoản' }, element: <AccountPage /> },
 
-          doc('/purchase-orders', <buying.PurchaseOrderList />, <buying.PurchaseOrderDetail />, 'Đơn mua hàng'),
-          doc('/purchase-receipts', <buying.PurchaseReceiptList />, <buying.PurchaseReceiptDetail />, 'Phiếu nhập hàng'),
-          doc('/purchase-invoices', <buying.PurchaseInvoiceList />, <buying.PurchaseInvoiceDetail />, 'Hoá đơn mua'),
-          doc('/sales-orders', <selling.SalesOrderList />, <selling.SalesOrderDetail />, 'Đơn bán hàng'),
-          doc('/delivery-notes', <selling.DeliveryNoteList />, <selling.DeliveryNoteDetail />, 'Phiếu xuất hàng'),
-          doc('/sales-invoices', <selling.SalesInvoiceList />, <selling.SalesInvoiceDetail />, 'Hoá đơn bán'),
-          doc('/payment-entries', <payment.PaymentEntryList />, <payment.PaymentEntryDetail />, 'Phiếu thu/chi'),
-          doc('/stock-entries', <stockDocs.StockEntryList />, <stockDocs.StockEntryDetail />, 'Phiếu kho'),
+          doc('/purchase-orders', <buying.PurchaseOrderList />, <buying.PurchaseOrderDetail />, <buying.PurchaseOrderNew />),
+          doc('/purchase-receipts', <buying.PurchaseReceiptList />, <buying.PurchaseReceiptDetail />, <buying.PurchaseReceiptNew />),
+          doc('/purchase-invoices', <buying.PurchaseInvoiceList />, <buying.PurchaseInvoiceDetail />, <buying.PurchaseInvoiceNew />),
+          doc('/sales-orders', <selling.SalesOrderList />, <selling.SalesOrderDetail />, <selling.SalesOrderNew />),
+          doc('/delivery-notes', <selling.DeliveryNoteList />, <selling.DeliveryNoteDetail />, <selling.DeliveryNoteNew />),
+          doc('/sales-invoices', <selling.SalesInvoiceList />, <selling.SalesInvoiceDetail />, <selling.SalesInvoiceNew />),
+          doc('/payment-entries', <payment.PaymentEntryList />, <payment.PaymentEntryDetail />, <payment.PaymentEntryNew />),
+          doc('/stock-entries', <stockDocs.StockEntryList />, <stockDocs.StockEntryDetail />, <stockDocs.StockEntryNew />),
 
           page('/accounts/receivable', <AgingPage kind="receivable" />),
           page('/accounts/payable', <AgingPage kind="payable" />),
@@ -115,7 +115,7 @@ export const routes: RouteObject[] = [
             ),
             children: [
               { index: true, element: <UsersPage /> },
-              { path: 'new', handle: { crumb: 'Tạo mới' }, element: <ComingSoon title="Thêm người dùng" /> },
+              { path: 'new', handle: { crumb: 'Tạo mới' }, element: <UserCreatePage /> },
               { path: ':id', handle: { crumb: 'Chi tiết' }, element: <UserDetailPage /> },
             ],
           },

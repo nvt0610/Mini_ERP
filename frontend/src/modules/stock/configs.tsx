@@ -45,4 +45,8 @@ export const steConfig: IDocConfig<STE, Line> = {
     textCol<Line>('t', 'Kho nhập', (r) => whName(r.t_warehouse)),
     moneyCol<Line>('Giá nhập', (r) => r.basic_rate),
   ],
+  form: { stockEntry: true, line: {} },
+  actions: {
+    submitHint: (d) => `${STOCK_ENTRY_TYPE[d.stock_entry_type].label} ${d.items.length} dòng — tồn kho sẽ cập nhật ngay.`,
+  },
 }

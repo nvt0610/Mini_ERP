@@ -71,7 +71,7 @@ const itemConfig: IMasterConfig<S['ItemView']> = {
     { name: 'item_name', label: 'Tên hàng', type: 'text', required: true },
     { name: 'item_group_id', label: 'Nhóm hàng', type: 'link', required: true, source: itemGroupLink },
     { name: 'uom_id', label: 'Đơn vị tính', type: 'link', required: true, source: uomLink },
-    { name: 'min_qty', label: 'Tồn tối thiểu', type: 'decimal', hint: '0 = không cảnh báo' },
+    { name: 'min_qty', label: 'Tồn tối thiểu', type: 'decimal', scale: 3, hint: '0 = không cảnh báo' },
     { name: 'standard_buying_rate', label: 'Giá mua chuẩn', type: 'decimal' },
     { name: 'standard_selling_rate', label: 'Giá bán chuẩn', type: 'decimal' },
     { name: 'is_stock_item', label: 'Quản lý tồn kho', type: 'bool' },

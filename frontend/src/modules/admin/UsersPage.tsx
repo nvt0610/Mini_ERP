@@ -1,4 +1,5 @@
-import { Plus } from 'lucide-react'
+import { ArrowLeft, KeyRound, Pencil, Plus } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { isApiError } from '@/api/errors'
 import type { S } from '@/api/types'
@@ -14,6 +15,7 @@ import { useUrlQuery } from '@/hooks/use-url-query'
 import { formatDateTime } from '@/lib/date'
 import { ROLE } from '@/lib/labels'
 import { users } from './api'
+import { SetPasswordDialog, UserEditDialog } from './UserForms'
 
 type U = S['UserView']
 const roles = (u: U) => (
@@ -26,7 +28,7 @@ const roles = (u: U) => (
   </span>
 )
 
-// P26 — Người dùng (Phase 1: danh sách + chi tiết; tạo/sửa ở Phase 2)
+// P26 — Người dùng: danh sách, chi tiết, sửa (UserForms)
 export function UsersPage() {
   const navigate = useNavigate()
   const { page, pageSize, set } = useUrlQuery()
@@ -66,12 +68,33 @@ export function UsersPage() {
 export function UserDetailPage() {
   const { id } = useParams()
   const u = users.useOne(id)
+  const [dialog, setDialog] = useState<'edit' | 'password' | null>(null)
   if (u.isLoading) return <PageSkeleton />
   if (isApiError(u.error) && u.error.status === 404) return <NotFound />
   if (!u.data) return <ErrorAlert error={u.error} onRetry={() => u.refetch()} />
   return (
     <div className="space-y-(--gap)">
-      <PageHeader title={u.data.full_name} description={u.data.email} />
+      <PageHeader
+        title={u.data.full_name}
+        description={u.data.email}
+        actions={
+          <>
+            <Button asChild variant="ghost">
+              <Link to="/admin/users">
+                <ArrowLeft /> Danh sách
+              </Link>
+            </Button>
+            <Button variant="outline" onClick={() => setDialog('password')}>
+              <KeyRound /> Đặt lại mật khẩu
+            </Button>
+            <Button onClick={() => setDialog('edit')}>
+              <Pencil /> Sửa
+            </Button>
+          </>
+        }
+      />
+      {dialog === 'edit' && <UserEditDialog user={u.data} open onOpenChange={() => setDialog(null)} />}
+      <SetPasswordDialog user={u.data} open={dialog === 'password'} onOpenChange={() => setDialog(null)} />
       <Section>
         <FieldGrid
           fields={[

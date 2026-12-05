@@ -6,6 +6,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 import { Breadcrumbs } from './Breadcrumbs'
+import { CommandMenu } from './CommandMenu'
 import { NotificationBell } from './NotificationBell'
 import { SidebarNav } from './SidebarNav'
 import { ThemeMenu } from './ThemeMenu'
@@ -34,7 +35,7 @@ export function AppShell() {
     <div className="flex min-h-svh">
       <aside
         className={cn(
-          'bg-sidebar border-sidebar-border sticky top-0 hidden h-svh shrink-0 flex-col border-r transition-[width] md:flex',
+          'bg-sidebar border-sidebar-border sticky top-0 hidden h-svh shrink-0 flex-col border-r transition-[width] md:flex print:hidden',
           collapsed ? 'w-sidebar-collapsed' : 'w-sidebar',
         )}
       >
@@ -60,18 +61,19 @@ export function AppShell() {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="bg-background/80 sticky top-0 z-20 flex h-header items-center gap-2 border-b px-page backdrop-blur">
+        <header className="bg-background/80 sticky top-0 z-20 flex h-header items-center gap-2 border-b px-page backdrop-blur print:hidden">
           <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setMobileOpen(true)} aria-label="Mở menu">
             <Menu />
           </Button>
           <div className="min-w-0 flex-1">
             <Breadcrumbs />
           </div>
+          <CommandMenu />
           <NotificationBell />
           <ThemeMenu />
           <UserMenu />
         </header>
-        <main className="mx-auto w-full max-w-content flex-1 px-page py-6">
+        <main className="mx-auto w-full max-w-content flex-1 px-page py-6 print:max-w-none print:p-0">
           <Outlet />
         </main>
       </div>

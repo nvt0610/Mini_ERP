@@ -20,7 +20,7 @@ export function PageHeader({
         </div>
         {description && <p className="text-muted-foreground mt-1 text-sm">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 print:hidden">{actions}</div>}
     </div>
   )
 }

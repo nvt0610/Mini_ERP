@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { str, useUrlQuery } from '@/hooks/use-url-query'
+import { isDecimalStr } from '@/lib/decimal'
 import { BoolBadge } from './badges'
 import { ConfirmDialog } from './ConfirmDialog'
 import { DataTable } from './DataTable'
@@ -36,6 +37,8 @@ export interface IMasterField {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   source?: ILinkSource<any>
   hint?: string
+  /** Số chữ số lẻ tối đa cho 'decimal' (tiền 2, qty 3) — khớp backend. */
+  scale?: 2 | 3
   pattern?: { regex: RegExp; message: string }
 }
 
@@ -64,7 +67,6 @@ export interface IMasterConfig<T extends { id: string }> {
   label: (row: T) => string
 }
 
-const DECIMAL = /^\d+(\.\d+)?$/
 
 function buildSchema(fields: IMasterField[]) {
   const shape: Record<string, z.ZodType> = {}
@@ -74,7 +76,10 @@ function buildSchema(fields: IMasterField[]) {
       let s = z.string().trim()
       if (f.required) s = s.min(1, `${f.label} là bắt buộc`)
       if (f.type === 'email') s = s.refine((v) => !v || z.email().safeParse(v).success, 'Email không hợp lệ') as never
-      if (f.type === 'decimal') s = s.refine((v) => !v || DECIMAL.test(v), `${f.label} phải là số ≥ 0`) as never
+      if (f.type === 'decimal') {
+        const scale = f.scale ?? 2
+        s = s.refine((v) => !v || isDecimalStr(v, scale), `${f.label} phải là số ≥ 0, tối đa ${scale} chữ số lẻ`) as never
+      }
       if (f.pattern) s = s.refine((v) => !v || f.pattern!.regex.test(v), f.pattern.message) as never
       shape[f.name] = s
     }

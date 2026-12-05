@@ -1,3 +1,5 @@
+import { Download } from 'lucide-react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import type { S } from '@/api/types'
@@ -13,10 +15,11 @@ import { ToneBadge } from '@/components/erp/Tone'
 import { Button } from '@/components/ui/button'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { str, useUrlQuery } from '@/hooks/use-url-query'
-import { firstDayOfMonthIso, formatDateTime, todayIso } from '@/lib/date'
+import { downloadCsv, fetchAllPages, toCsv } from '@/lib/csv'
+import { firstDayOfMonthIso, formatDate, formatDateTime, todayIso } from '@/lib/date'
 import { statusLabel } from '@/lib/labels'
 import { customerLink, supplierLink } from '@/modules/master/api'
-import { useIntegrityCheck, useRegister, type RegisterQuery } from './api'
+import { fetchRegister, useIntegrityCheck, useRegister, type RegisterQuery } from './api'
 
 type Row = S['RegisterRowView']
 const INVOICE_STATUSES = ['Unpaid', 'Partly Paid', 'Overdue', 'Paid']
@@ -39,10 +42,47 @@ export function RegisterPage({ kind }: { kind: 'sales' | 'purchase' }) {
   const t = data.data?.totals
   const sales = kind === 'sales'
   const base = sales ? '/sales-invoices' : '/purchase-invoices'
+  const [exporting, setExporting] = useState(false)
+
+  // Xuất toàn bộ kết quả lọc (không chỉ trang đang xem).
+  const exportCsv = async () => {
+    setExporting(true)
+    try {
+      const rows = await fetchAllPages((p) => fetchRegister(kind, { ...q, page: p, page_size: 100 }))
+      const csv = toCsv<Row>(
+        [
+          { header: 'Số hoá đơn', value: (r) => r.name },
+          { header: 'Ngày', value: (r) => formatDate(r.posting_date) },
+          { header: 'Hạn thanh toán', value: (r) => formatDate(r.due_date) },
+          { header: sales ? 'Khách hàng' : 'Nhà cung cấp', value: (r) => r.party_name },
+          { header: 'Số dòng', value: (r) => r.item_count },
+          { header: 'Tổng tiền', value: (r) => r.grand_total },
+          { header: 'Đã trả', value: (r) => r.paid_amount },
+          { header: 'Còn nợ', value: (r) => r.outstanding_amount },
+          { header: 'Tình trạng', value: (r) => statusLabel(r.status).label },
+        ],
+        rows,
+      )
+      downloadCsv(`${sales ? 'so-ban-hang' : 'so-mua-hang'}_${q.from_date}_${q.to_date}.csv`, csv)
+      toast.success(`Đã xuất ${rows.length} hoá đơn`)
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <>
-      <PageHeader title={sales ? 'Sổ bán hàng' : 'Sổ mua hàng'} description="Hoá đơn đã duyệt theo kỳ; dòng tổng tính trên toàn bộ kết quả lọc." />
+      <PageHeader
+        title={sales ? 'Sổ bán hàng' : 'Sổ mua hàng'}
+        description="Hoá đơn đã duyệt theo kỳ; dòng tổng tính trên toàn bộ kết quả lọc."
+        actions={
+          <Button variant="outline" onClick={exportCsv} disabled={exporting || !data.data?.total}>
+            <Download /> {exporting ? 'Đang xuất…' : 'Xuất CSV'}
+          </Button>
+        }
+      />
       <FilterBar>
         <DateRangeFilter from={q.from_date} to={q.to_date} onChange={set} />
         <LinkSelect

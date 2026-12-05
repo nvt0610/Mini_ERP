@@ -5,7 +5,9 @@ import { dateCol, docstatusCol, moneyCol, nameCol, textCol } from '@/components/
 import type { IDocConfig } from '@/components/erp/doc/types'
 import { DateText, Money } from '@/components/erp/format'
 import { DOCTYPE_ROUTE, PAYMENT_TYPE } from '@/lib/labels'
+import { formatMoney } from '@/lib/decimal'
 import { paymentEntries } from './api'
+import { PaymentEntryForm } from './PaymentEntryForm'
 
 type PE = S['PaymentEntryView']
 
@@ -51,4 +53,10 @@ export const peConfig: IDocConfig<PE> = {
     { label: 'Số tham chiếu', value: d.reference_no },
   ],
   connections: true,
+  FormComponent: (p) => <PaymentEntryForm config={peConfig} {...p} />,
+  print: { title: 'Phiếu thu / chi' },
+  actions: {
+    submitHint: (d) =>
+      `${d.payment_type === 'Receive' ? 'Thu' : 'Chi'} ${formatMoney(d.paid_amount)} cho ${d.reference_name ?? 'hoá đơn'} — công nợ sẽ giảm tương ứng.`,
+  },
 }
