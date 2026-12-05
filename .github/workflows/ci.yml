@@ -10,7 +10,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend:
+  # Lint + build + unit: không cần DB, chạy song song với e2e.
+  backend-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mini_erp?schema=public
+      JWT_ACCESS_SECRET: ci-only-secret-0123456789abcdef0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint:check
+      - name: Build
+        run: npm run build && npm run build:seed
+      - name: Unit test
+        run: npm test
+
+  backend-e2e:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -53,12 +77,6 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
-      - name: Lint
-        run: npm run lint:check
-      - name: Build
-        run: npm run build
-      - name: Unit test
-        run: npm test
       - name: Prepare test database
         run: npm run test:db:prepare
       - name: E2E test

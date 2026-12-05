@@ -45,6 +45,15 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Đặt JWT_ACCESS_SECRET (>= 32 ký tự) trong .env}
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Ho_Chi_Minh}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      # Chỉ cần khi chạy seed bằng docker compose exec (xem README)
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@minierp.local}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
+      BI_DB_USER: ${BI_DB_USER:-mini_erp_bi}
+      BI_DB_PASSWORD: ${BI_DB_PASSWORD:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       PORT: 3000
     ports:
       - "${BACKEND_PORT:-3000}:3000"

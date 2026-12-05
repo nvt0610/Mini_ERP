@@ -159,6 +159,8 @@ Lỗi thật đã mắc trong dự án — kiểm tra lại từng điểm khi v
 | 14 | Ghi file lớn bằng heredoc bash dễ vỡ (ký tự `'`, `${}`) | Dùng tool Write cho file mới; sửa nhỏ dùng Edit / script Python có `assert count == 1` |
 | 16 | BullMQ 6 coi `ioredis` là optional peer → không cài kèm; app chỉ lỗi khi có `REDIS_URL` thật (test inline không phát hiện) | Khai báo `ioredis` trong dependencies; nhánh Redis có test riêng `jobs-redis.e2e-spec.ts` chạy trong CI |
 | 17 | Thêm migration cho View: Prisma không quản lý view | `CREATE VIEW` viết tay trong migration; sửa view = migration mới `CREATE OR REPLACE VIEW`; chọn cột cụ thể và ép `count(*)::int` (BigInt không serialize JSON) |
+| 18 | Dockerfile `CMD ["sh","-c","... && node ..."]` → `sh` là PID 1, không chuyển SIGTERM → `docker stop` kill app (mã 137) | `exec node ...` trong `sh -c` + `app.enableShutdownHooks()`; kiểm bằng `docker compose stop` → mã 0 |
+| 19 | Có `prisma.config.ts` thì Prisma CLI **không tự đọc `.env`**; file `.ts` ở gốc `backend/` lọt vào `nest build` | `import 'dotenv/config'` trong config; `tsconfig.build.json` exclude `prisma.config.ts`; Dockerfile copy file config vào image |
 | 15 | Docs lệch code sau khi đổi schema/quyết định | Mỗi module xong: cập nhật `MiniERP_Overview.md` (*Đã làm*), `MiniERP_Schema.md`, skill liên quan trong cùng commit |
 
 Quy trình mỗi module (đã chạy ổn cho Stock, Buying, Selling):

@@ -24,7 +24,12 @@
     "prisma:seed": "prisma db seed",
     "test:db:prepare": "node test/prepare-test-db.js",
     "lint:check": "eslint \"{src,test,prisma}/**/*.ts\"",
-    "seed:demo": "ts-node prisma/seed-demo.ts"
+    "seed:demo": "ts-node prisma/seed-demo.ts",
+    "build:seed": "tsc --outDir dist-seed --rootDir . --module commonjs --target es2022 --esModuleInterop --skipLibCheck --strict prisma/seed.ts prisma/seed-demo.ts prisma/bi-readonly-user.ts",
+    "seed:prod": "node dist-seed/prisma/seed.js",
+    "seed:demo:prod": "node dist-seed/prisma/seed-demo.js",
+    "db:bi-user": "ts-node prisma/bi-readonly-user.ts",
+    "db:bi-user:prod": "node dist-seed/prisma/bi-readonly-user.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
@@ -38,8 +43,12 @@
     "bullmq": "^6.7.10",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "dotenv": "^18.0.10",
     "helmet": "^8.3.0",
     "ioredis": "^5.11.1",
+    "nestjs-pino": "^5.3.2",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
     "prisma": "^6.19.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
@@ -54,12 +63,12 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^24.0.0",
     "@types/supertest": "^7.0.0",
-    "dotenv": "^18.0.10",
     "eslint": "^9.18.0",
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-prettier": "^5.2.2",
     "globals": "^17.0.0",
     "jest": "^30.0.0",
+    "pino-pretty": "^13.2.0",
     "prettier": "^3.4.2",
     "source-map-support": "^0.5.21",
     "supertest": "^7.0.0",
@@ -86,8 +95,5 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
-  },
-  "prisma": {
-    "seed": "ts-node prisma/seed.ts"
   }
 }

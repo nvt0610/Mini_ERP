@@ -42,4 +42,24 @@ describe('Bảo mật HTTP (e2e)', () => {
     );
     expect(res.headers['x-powered-by']).toBeUndefined();
   });
+
+  it('mỗi response có x-request-id: tạo mới, hoặc giữ id hợp lệ client gửi', async () => {
+    const fresh = await request(app.getHttpServer())
+      .get('/api/health')
+      .expect(200);
+    expect(fresh.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+
+    const kept = await request(app.getHttpServer())
+      .get('/api/health')
+      .set('x-request-id', 'trace-abc-12345')
+      .expect(200);
+    expect(kept.headers['x-request-id']).toBe('trace-abc-12345');
+
+    // id có ký tự lạ (chèn dòng vào log) → bỏ, tạo id mới
+    const bad = await request(app.getHttpServer())
+      .get('/api/health')
+      .set('x-request-id', 'x y<script>')
+      .expect(200);
+    expect(bad.headers['x-request-id']).not.toBe('x y<script>');
+  });
 });

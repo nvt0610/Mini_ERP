@@ -173,6 +173,7 @@ SO ──► DN (kho −) ──► SINV (phải thu +) ──► PE Receive (ph
 Stock Balance (Bin), Stock Ledger (SLE), Sales/Purchase Register, Accounts Receivable/Payable (tuổi nợ 0–30, 31–60, >60).
 
 *Đã làm:* `GET /api/accounts/receivable` (ADMIN, SALES), `GET /api/accounts/payable` (ADMIN, PURCHASE) — còn nợ theo đối tác, nhóm 0–30 / 31–60 / >60 ngày tính từ hạn thanh toán (không có hạn thì từ ngày hoá đơn; hàm thuần `aging.ts` có unit test). `POST /api/accounts/refresh-overdue` (ADMIN) đánh dấu Overdue — sẽ do BullMQ chạy hằng ngày (5.8). Hiện là query trực tiếp; chuyển sang PostgreSQL View khi làm báo cáo cho Power BI.
+- User chỉ đọc cho BI: `npm run db:bi-user` — chỉ SELECT trên view `v_*` (đã kiểm: đọc bảng `user`, `bin` hay ghi đều bị từ chối).
 - **PostgreSQL View** (migration `report_views`): `v_sales_register`, `v_purchase_register`, `v_stock_balance` (kèm `below_min_qty`), `v_stock_ledger` (đã ẩn bút toán huỷ), `v_accounts_receivable`, `v_accounts_payable` (kèm `age_days` theo giờ VN) — cho Power BI đọc thẳng bằng user read-only.
 - `GET /api/reports/sales-register` (ADMIN, SALES), `GET /api/reports/purchase-register` (ADMIN, PURCHASE): đọc view, lọc ngày / đối tác / status / tìm kiếm, phân trang, kèm tổng tiền / đã trả / còn nợ của toàn bộ kết quả. Test: `backend/test/report.e2e-spec.ts`.
 - Chưa làm (cố ý): cache Redis cho báo cáo — dữ liệu còn nhỏ, query đủ nhanh; cache cần cơ chế xoá khi chứng từ thay đổi.

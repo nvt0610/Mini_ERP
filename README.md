@@ -25,14 +25,18 @@ cp .env.example .env          # đặt JWT_ACCESS_SECRET (>= 32 ký tự)
 docker compose up -d --build  # Postgres + Redis + backend, tự chạy migration
 ```
 
-Swagger: <http://localhost:3000/api/docs>. Tạo ADMIN đầu tiên và dữ liệu demo (từ máy host, trỏ vào Postgres của compose ở cổng 5433):
+Swagger: <http://localhost:3000/api/docs>. Tạo ADMIN đầu tiên và dữ liệu demo ngay trong container (mật khẩu lấy từ `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD` trong `.env`):
 
 ```bash
-cd backend
-DATABASE_URL="postgresql://postgres:postgres@localhost:5433/mini_erp" \
-SEED_ADMIN_EMAIL=admin@minierp.local SEED_ADMIN_PASSWORD=<mật khẩu> \
-SEED_DEMO_PASSWORD=<mật khẩu> sh -c "npm ci && npm run prisma:seed && npm run seed:demo"
+docker compose exec backend npm run seed:prod        # ADMIN + phương thức thanh toán
+docker compose exec backend npm run seed:demo:prod   # hàng, kho, khách, NCC, user mỗi role
 ```
+
+Triển khai sau nginx / load balancer: đặt `CORS_ORIGIN` (origin của FE) và `TRUST_PROXY=1` để rate limit đăng nhập lấy đúng IP client.
+
+**Power BI / công cụ BI:** `docker compose exec backend npm run db:bi-user:prod` tạo user PostgreSQL (`BI_DB_USER` / `BI_DB_PASSWORD`) chỉ đọc được các view báo cáo `v_*`.
+
+**Log:** JSON một dòng mỗi request (pino) kèm `req.id`; gửi header `x-request-id` để lần theo một request qua log.
 
 ## Chạy để phát triển
 

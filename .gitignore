@@ -10,6 +10,7 @@ Thumbs.db
 
 # Build output & dependencies
 dist/
+dist-seed/
 node_modules/
 coverage/
 *.tsbuildinfo

@@ -1,3 +1,6 @@
+import { httpOptionErrors } from './http-options';
+import { LOG_LEVELS } from './logger.config';
+
 /**
  * Kiểm tra biến môi trường lúc khởi động (ConfigModule `validate`): thiếu/sai → app dừng ngay
  * với thông báo rõ ràng, thay vì lỗi khó hiểu lúc chạy. Danh sách biến: backend/.env.example.
@@ -34,6 +37,13 @@ export function validateEnv(env: Env): Env {
     } catch {
       errors.push(`APP_TIMEZONE không hợp lệ: ${str('APP_TIMEZONE')}`);
     }
+  }
+  errors.push(...httpOptionErrors(env));
+  if (
+    env.LOG_LEVEL &&
+    !(LOG_LEVELS as readonly string[]).includes(str('LOG_LEVEL'))
+  ) {
+    errors.push(`LOG_LEVEL phải là một trong: ${LOG_LEVELS.join(', ')}`);
   }
   int(env, 'PORT', 1, errors);
   int(env, 'JWT_ACCESS_TTL_SECONDS', 60, errors);

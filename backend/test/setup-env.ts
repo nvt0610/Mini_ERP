@@ -7,3 +7,5 @@ const { testDatabaseUrl } = require('./test-db-url') as {
 process.env.DATABASE_URL = testDatabaseUrl();
 // Test đăng nhập rất nhiều lần; bài test rate limit tự đặt giới hạn thấp.
 process.env.AUTH_RATE_LIMIT ??= '100000';
+// Không in log request trong test (bài test request id tự kiểm header).
+process.env.LOG_LEVEL ??= 'silent';
