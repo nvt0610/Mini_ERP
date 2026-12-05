@@ -5,6 +5,8 @@ description: Quy ước code backend NestJS + Prisma của Mini ERP — cấu tr
 
 # NestJS Module Conventions (Mini ERP)
 
+> **Việc còn lại:** đọc `docs/todo/todo.md` trước khi chọn việc; làm xong thì đánh `[x]` kèm commit.
+
 Stack (Overview mục 2): NestJS 11, TypeScript strict, Prisma 6, PostgreSQL, Redis, BullMQ, JWT + refresh token, Jest + Supertest. Nghiệp vụ chứng từ xem `erp-document-lifecycle`, sổ kho xem `stock-ledger`.
 
 Hiện trạng code (`backend/src`): `main.ts` đặt global prefix `api` và CORS cho `http://localhost:5173`; `PrismaModule` là `@Global()` và export `PrismaService`; `GET /api/health` ping DB. `schema.prisma` chưa có bảng nào. Giữ nguyên những thứ đó khi thêm module.
