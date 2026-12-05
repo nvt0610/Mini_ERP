@@ -28,8 +28,8 @@ Một hệ thống **Mini ERP kho + mua bán** chạy thật trên mạng, làm 
 | 10 | Báo cáo: PostgreSQL view, Sales/Purchase Register, user chỉ đọc cho Power BI | ✅ Xong |
 | 11 | Chất lượng: unit + e2e, Swagger đầy đủ, CI GitHub Actions | ✅ Xong |
 | 12 | Vận hành: Docker Compose, log có request id, graceful shutdown, kiểm tra env, seed demo | ✅ Xong |
-| 13 | **Deploy** backend lên server thật | ⏳ Chờ chọn nơi chạy (VPS / Render / Fly.io…) + tài khoản |
-| 14 | **Frontend** (React 19 + Vite) | 🔄 Phase 1 xong (`31adacb`). Phase 2 code xong: form + nút Submit/Cancel/Close/Tạo tiếp/Trả hàng cho 8 chứng từ, thu/chi, user, dashboard, CSV, in, Ctrl+K; còn Phase 3 (Playwright, deploy) |
+| 13 | **Deploy** | 🔄 Đã chọn combo free: Cloudflare Pages + Render (`render.yaml`) + Neon, không Redis. Code + hướng dẫn xong (README "Deploy miễn phí"); chờ user tạo tài khoản, điền env, seed |
+| 14 | **Frontend** (React 19 + Vite) | ✅ Phase 1 (`31adacb`), Phase 2 (`d384308`), Phase 3: Playwright (smoke 3 role, luồng mua/bán qua UI, a11y, theme), code-split (chunk app 52 KB), a11y form |
 | 15 | Dashboard Power BI trên các view `v_*` | ⏸ Tuỳ chọn, backend đã sẵn sàng |
 
 ## 3. Tiến độ hiện tại
@@ -62,7 +62,7 @@ Mốc commit chính (mới nhất ở trên):
 
 ## 4. Bước tiếp theo (theo thứ tự)
 
-1. **Deploy backend.** User chọn nơi chạy, sau đó: Postgres + Redis, biến môi trường production, `seed:prod` + `seed:demo:prod` + `seed:demo-docs:prod`, HTTPS. Chi tiết xem `todo/todo.md`.
+1. **Deploy** theo README mục "Deploy miễn phí": Neon → Render Blueprint → Cloudflare Pages → seed từ máy local trỏ vào Neon → đặt `CORS_ORIGIN`.
 2. **Frontend.** Làm theo [todo/frontend-todo.md](todo/frontend-todo.md): Phase 1 MVP skeleton (theme, layout, auth, 27 trang gọi API thật) → Phase 2 hoàn thiện trang → Phase 3 e2e + deploy. 27 trang theo [MiniERP_Frontend_Pages.md](MiniERP_Frontend_Pages.md) (route, quyền, API, tình huống, thứ tự làm). API phục vụ FE đã có (chỉ còn dashboard tuỳ chọn).
 3. **Deploy frontend**, đặt `CORS_ORIGIN`, cập nhật README với link demo + tài khoản demo.
 4. (Tuỳ chọn) Dashboard Power BI, cache báo cáo khi có số đo chậm, đa công ty (`company_id`).

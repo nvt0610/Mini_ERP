@@ -10,6 +10,18 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },
   },
+  build: {
+    // vendor ~860 KB (≈270 KB gzip) gồm React + Radix + TanStack + Zod…; code app tách theo route (lazy).
+    chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      output: {
+        // Thư viện gom 1 chunk riêng: đổi code app không làm mất cache vendor.
+        // KHÔNG tách vendor thành nhiều chunk (react/ui/form…) — phụ thuộc vòng giữa các chunk làm
+        // thư viện chạy trước React → trắng trang "Cannot read properties of undefined (useLayoutEffect)".
+        manualChunks: (id) => (id.includes('node_modules') ? 'vendor' : undefined),
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],

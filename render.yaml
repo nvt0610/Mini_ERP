@@ -1,0 +1,35 @@
+# Render Blueprint — backend Mini ERP (gói Free). Hướng dẫn: README.md mục "Deploy miễn phí".
+# DB dùng Neon (Render Postgres free bị xoá sau 30 ngày). Không có Redis → job chạy inline, không cron.
+services:
+  - type: web
+    name: mini-erp-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    # Chỉ deploy khi CI trên GitHub xanh, và chỉ khi backend đổi.
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      # Chuỗi kết nối Neon (bản Direct, không pooled) + ?sslmode=require&connect_timeout=15
+      - key: DATABASE_URL
+        sync: false
+      # URL Cloudflare Pages, vd. https://mini-erp.pages.dev (nhiều origin cách nhau dấu phẩy)
+      - key: CORS_ORIGIN
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      # Render đứng sau proxy: tin 1 tầng X-Forwarded-For để rate limit đăng nhập đếm theo IP thật.
+      # Không dùng "true" (client tự giả X-Forwarded-For để né rate limit).
+      - key: TRUST_PROXY
+        value: "1"
+      - key: APP_TIMEZONE
+        value: Asia/Ho_Chi_Minh
+      - key: SWAGGER_ENABLED
+        value: "true"
+      - key: LOG_LEVEL
+        value: info

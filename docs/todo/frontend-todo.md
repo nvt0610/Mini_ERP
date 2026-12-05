@@ -2,7 +2,7 @@
 
 > Đọc cùng: [../MiniERP_Frontend_Pages.md](../MiniERP_Frontend_Pages.md) (đặc tả 27 trang P01–P27) · skill `erp-frontend-conventions`, `erp-document-ui`, `shadcn`, `frontend-architecture`, `frontend-data-contracts`, `tanstack-query-expert`, `zod-validation-expert`, `react-ui-patterns`, `vitest-skill`, `playwright-skill`.
 > Làm xong mục nào: đánh `[x]` + commit. Cập nhật lần cuối: 2026-12-05.
-> **Hiện trạng:** Phase 1 xong (commit `31adacb`). Phase 2 đã code hết (2026-12-05): form + nút chứng từ, trả hàng, thu/chi, user, công nợ drill-down, dashboard đủ khối, CSV, in, Ctrl+K; đã thử tay luồng mua, luồng bán (SO → DN giao một phần → Đóng/Mở lại, Huỷ bị chặn → SINV → phiếu thu đủ → khách trả hàng), phiếu kho, dashboard, CSV. Còn: thử tay trang ADMIN, rồi Phase 3 (Playwright, a11y, code-split, deploy).
+> **Hiện trạng (2026-12-06):** Phase 1 (`31adacb`), Phase 2 (`d384308`) và Phase 3 phần code xong: Playwright 7 test pass (smoke 3 role, luồng mua/bán trọn vòng qua UI, a11y, theme), code-split, a11y form, cấu hình deploy free (Cloudflare Pages + Render + Neon). Còn: user tạo tài khoản và deploy theo README.
 > Endpoint/DTO dưới đây lấy từ OpenAPI thật của backend (`/api/docs-json`, 130 endpoint) — tên DTO = tên schema mà `openapi-typescript` sinh ra.
 
 ## 0. Ba phase
@@ -218,8 +218,8 @@ Bộ chứng từ ở Phase 1 dựng **một lần** qua `DocConfig` (`erp-docum
 
 ### 1F. Kiểm tra Phase 1
 - [x] Vitest: `can()` đủ ma trận 4 role, `lib/decimal`, `lib/date`, chuẩn hoá `ApiError`, refresh chỉ gọi 1 lần khi 3 request cùng 401.
-- [ ] **Chạy** Playwright smoke (đã viết `e2e/smoke.spec.ts`; cần `npx playwright install chromium` + `E2E_PASSWORD`), backend + `seed:demo` + `seed:demo-docs`): mỗi tài khoản demo đăng nhập → bấm mọi mục menu → trang có tiêu đề, không lỗi console, không 403; gõ tay route không có quyền → `/403`.
-- [ ] **Chạy** Playwright theme (đã viết trong `e2e/smoke.spec.ts`).
+- [x] **Chạy** Playwright smoke (`e2e/smoke.spec.ts`; dùng user QA mỗi role do `global-setup.ts` tạo bằng `E2E_ADMIN_*`): đăng nhập → bấm mọi mục menu → trang có tiêu đề, không lỗi console, không 403; gõ tay route không có quyền → `/403`.
+- [x] **Chạy** Playwright theme (`e2e/smoke.spec.ts`).
 - [x] CI job `frontend`: `lint`, `typecheck`, `test`, `build` (+ kiểm `openapi.json` không lệch).
 - [x] Cập nhật `docs/MiniERP_Progress.md` mục 2–3 và file này.
 
@@ -250,7 +250,10 @@ Bộ chứng từ ở Phase 1 dựng **một lần** qua `DocConfig` (`erp-docum
 - [x] `CommandMenu` Ctrl+K (nhảy trang + tạo nhanh, lọc theo quyền).
 
 ## 6. Phase 3 — Chất lượng & deploy
-- [ ] Playwright 14 luồng (Pages mục 4) + ma trận quyền (Pages mục 5) với 4 tài khoản demo.
-- [ ] A11y: focus ring theo `--ring`, label form, phím tắt; Lighthouse ≥ 90.
-- [ ] Code-split theo route (`lazy`), kiểm kích thước bundle.
-- [ ] Deploy FE (static) + `CORS_ORIGIN` backend + README link demo.
+- [x] Playwright: luồng Procure to Pay + Order to Cash trọn vòng qua UI (`e2e/flows.spec.ts`), smoke theo 3 role + 403, a11y form, theme — 7 test pass. Ma trận quyền chi tiết đã đối chiếu bằng script gọi API (khớp backend).
+- [ ] (Sau) Mở rộng e2e cho các luồng còn lại ở Pages mục 4 (trả hàng, đóng/mở, phiếu kho) — các luồng này đã thử tay trên trình duyệt.
+- [x] A11y: `Field` gắn `<Label htmlFor>` + `aria-describedby`/`aria-invalid` cho ô nhập, `role=group` cho ô chọn tuỳ biến; nút icon có `aria-label`; focus ring shadcn theo `--ring`; Ctrl+K. Toast chuyển xuống dưới phải (trước che nút thao tác).
+- [ ] (Sau deploy) Đo Lighthouse trên bản Pages thật.
+- [x] Code-split theo route (`lazy` + `Suspense` ở AppShell) + `manualChunks` vendor: chunk app ban đầu 988 KB → 52 KB + 1 chunk vendor (~270 KB gzip, cache riêng). Không tách vendor nhiều chunk: phụ thuộc vòng làm trắng trang. E2E chạy được cả trên bản build (`vite preview` + `E2E_BASE_URL=http://localhost:4173`).
+- [x] Cấu hình deploy free: `render.yaml` (backend Docker, Render), Neon Postgres, Cloudflare Pages (`public/_headers`); hướng dẫn ở README gốc mục "Deploy miễn phí".
+- [ ] **User làm:** tạo tài khoản Neon / Render / Cloudflare, nối repo, điền env, seed → thêm link demo vào README.

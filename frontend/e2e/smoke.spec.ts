@@ -1,46 +1,33 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { ADMIN_EMAIL, collectErrors, login, PASSWORD, QA_USERS } from './helpers'
 
-// Phase 1 smoke: mỗi tài khoản demo đăng nhập, bấm hết mục menu mình thấy → trang có tiêu đề,
+// Smoke: mỗi user QA đăng nhập, bấm hết mục menu mình thấy → trang có tiêu đề,
 // không 403, không lỗi console; gõ tay route không có quyền → trang 403.
-const PASSWORD = process.env.E2E_PASSWORD ?? ''
-
-const USERS = [
-  {
-    email: 'kho@minierp.local',
+const EXPECT = {
+  STOCK: {
     sees: ['Tồn kho', 'Sổ kho', 'Phiếu kho', 'Đơn mua hàng', 'Mặt hàng'],
     hidden: ['Hoá đơn mua', 'Hoá đơn bán', 'Người dùng'],
     forbidden: '/sales-invoices',
   },
-  {
-    email: 'banhang@minierp.local',
+  SALES: {
     sees: ['Đơn bán hàng', 'Hoá đơn bán', 'Công nợ phải thu', 'Sổ bán hàng'],
     hidden: ['Đơn mua hàng', 'Sổ kho', 'Người dùng'],
     forbidden: '/stock/ledger',
   },
-  {
-    email: 'muahang@minierp.local',
+  PURCHASE: {
     sees: ['Đơn mua hàng', 'Hoá đơn mua', 'Công nợ phải trả', 'Sổ mua hàng'],
     hidden: ['Đơn bán hàng', 'Phiếu kho', 'Người dùng'],
     forbidden: '/admin/users',
   },
-]
-
-async function login(page: Page, email: string) {
-  await page.goto('/login')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Mật khẩu').fill(PASSWORD)
-  await page.getByRole('button', { name: 'Đăng nhập' }).click()
-  await expect(page.getByRole('heading', { name: /Xin chào/ })).toBeVisible()
 }
+const USERS = QA_USERS.map((u) => ({ email: u.email, ...EXPECT[u.role] }))
 
 test.describe('smoke theo role', () => {
-  test.skip(!PASSWORD, 'Thiếu E2E_PASSWORD')
+  test.skip(!PASSWORD, 'Thiếu E2E_ADMIN_PASSWORD')
 
   for (const u of USERS) {
     test(u.email, async ({ page }) => {
-      const errors: string[] = []
-      page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-      page.on('pageerror', (e) => errors.push(e.message))
+      const errors = collectErrors(page)
 
       await login(page, u.email)
       const nav = page.getByRole('navigation', { name: 'Menu chính' })
@@ -81,4 +68,15 @@ test('theme + chế độ tối được giữ sau khi tải lại', async ({ pa
   const html = page.locator('html')
   await expect(html).toHaveAttribute('data-theme', 'emerald')
   await expect(html).toHaveClass(/dark/)
+})
+
+test('a11y: nhãn form gắn với ô nhập, lỗi đọc được', async ({ page }) => {
+  test.skip(!PASSWORD || !ADMIN_EMAIL, 'Thiếu E2E_ADMIN_*')
+  await login(page, ADMIN_EMAIL)
+  await page.goto('/admin/users/new')
+  await page.getByRole('button', { name: 'Tạo người dùng' }).click()
+  const email = page.getByRole('textbox', { name: 'Email' })
+  await expect(email).toHaveAttribute('aria-invalid', 'true')
+  await expect(email).toHaveAccessibleDescription('Email không hợp lệ')
+  await expect(page.getByRole('group', { name: 'Vai trò' })).toBeVisible()
 })

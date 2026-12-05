@@ -1,9 +1,10 @@
 import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { Link, Outlet } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { PageSkeleton } from '@/components/erp/states'
 import { cn } from '@/lib/utils'
 import { Breadcrumbs } from './Breadcrumbs'
 import { CommandMenu } from './CommandMenu'
@@ -74,7 +75,9 @@ export function AppShell() {
           <UserMenu />
         </header>
         <main className="mx-auto w-full max-w-content flex-1 px-page py-6 print:max-w-none print:p-0">
-          <Outlet />
+          <Suspense fallback={<PageSkeleton />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react'
-import { useEffect, useMemo } from 'react'
+import { Slot } from 'radix-ui'
+import { useEffect, useId, useMemo } from 'react'
 import { Controller, useFieldArray, useForm, useWatch, type Control, type FieldErrors } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { useDocSave } from './use-doc-save'
@@ -43,14 +44,22 @@ export function Field({
   className?: string
   hint?: React.ReactNode
 }) {
+  // a11y: ô nhập gốc (Input) nhận id + aria-describedby qua Slot; ô chọn tuỳ biến (Controller → LinkSelect/Select)
+  // được đặt tên qua role=group + aria-labelledby.
+  const id = useId()
+  const msg = error ?? hint
   return (
-    <div className={cn('space-y-1.5', className)}>
-      <Label>{label}</Label>
-      {children}
-      {error ? (
-        <p className="text-tone-danger-fg text-xs">{error}</p>
-      ) : hint ? (
-        <p className="text-muted-foreground text-xs">{hint}</p>
+    <div role="group" aria-labelledby={`${id}-label`} className={cn('space-y-1.5', className)}>
+      <Label id={`${id}-label`} htmlFor={id}>
+        {label}
+      </Label>
+      <Slot.Root id={id} aria-invalid={error ? true : undefined} aria-describedby={msg ? `${id}-msg` : undefined}>
+        {children}
+      </Slot.Root>
+      {msg ? (
+        <p id={`${id}-msg`} className={cn('text-xs', error ? 'text-tone-danger-fg' : 'text-muted-foreground')}>
+          {msg}
+        </p>
       ) : null}
     </div>
   )

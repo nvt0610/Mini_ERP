@@ -1,17 +1,14 @@
 # Mini ERP — TODO Backend
 
 > Đọc file này đầu mỗi phiên làm việc (bức tranh tổng: `docs/MiniERP_Progress.md`). Làm xong mục nào: chuyển xuống "Đã xong" kèm commit, và cập nhật `docs/MiniERP_Overview.md` nếu là tính năng / quyết định.
-> Frontend không nằm trong file này. Cập nhật lần cuối: 2026-12-05.
+> Frontend không nằm trong file này. Cập nhật lần cuối: 2026-12-06.
 
 ## Còn lại
 
 - [ ] (Tuỳ chọn) `GET /reports/dashboard` — gộp số liệu trang chủ FE trong 1 lần gọi (skill `erp-api-for-frontend` mục 5); chưa có thì FE gọi song song
-- [ ] **Frontend** — checklist chi tiết: [frontend-todo.md](frontend-todo.md) (Phase 1 ✅ → Phase 2 ✅ code xong → 3 deploy); đặc tả trang: `docs/MiniERP_Frontend_Pages.md` (skill `erp-frontend-conventions`, `erp-document-ui`) — React 19 + Vite, shadcn/ui, TanStack Query, RHF + Zod, openapi-fetch
+- [ ] **Frontend** — checklist chi tiết: [frontend-todo.md](frontend-todo.md) (Phase 1 ✅ → Phase 2 ✅ → Phase 3 ✅ code xong, chờ deploy); đặc tả trang: `docs/MiniERP_Frontend_Pages.md` (skill `erp-frontend-conventions`, `erp-document-ui`) — React 19 + Vite, shadcn/ui, TanStack Query, RHF + Zod, openapi-fetch
   1. Khung + đăng nhập + layout theo role · 2. Master data · 3. Chứng từ mua → bán · 4. Thu/chi, công nợ · 5. Tồn kho, sổ kho, báo cáo · 6. Dashboard, quản trị user
-- [ ] **Deploy** — **cần user chọn** nơi chạy (VPS tự quản / Render / Fly.io…) + tài khoản.
-  - Postgres + Redis managed (hoặc chạy chung `docker-compose.yml` trên VPS)
-  - Biến môi trường production: `JWT_ACCESS_SECRET`, `DATABASE_URL`, `REDIS_URL`, `CORS_ORIGIN`, `TRUST_PROXY`, `LOG_LEVEL`, `SWAGGER_ENABLED`
-  - Sau deploy: `seed:prod` (ADMIN), `db:bi-user:prod` nếu dùng Power BI; HTTPS ở reverse proxy
+- [ ] **Deploy** — đã chọn combo free: Cloudflare Pages (FE) + Render Free (backend Docker, `render.yaml`) + Neon (Postgres), không Redis (job inline, không cron). Code + hướng dẫn xong (README mục "Deploy miễn phí"); **còn user tạo tài khoản, điền env, seed**.
 
 ## Ý tưởng sau này (chưa lên kế hoạch)
 

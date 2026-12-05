@@ -30,7 +30,8 @@ function ForbiddenBridge() {
 
 function ThemedToaster() {
   const { mode } = useTheme()
-  return <Toaster richColors closeButton position="top-right" theme={mode} />
+  // Dưới phải: không che nút thao tác ở PageHeader (góc trên phải).
+  return <Toaster richColors closeButton position="bottom-right" theme={mode} />
 }
 
 export function Providers({ children }: { children: ReactNode }) {

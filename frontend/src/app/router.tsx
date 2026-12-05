@@ -1,25 +1,80 @@
-import type { ReactNode } from 'react'
+import { lazy, type ComponentType, type ReactNode } from 'react'
 import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
 import { RequireAuth, RequirePerm } from '@/auth/guards'
-import { AccountPage } from '@/modules/account/AccountPage'
 import { LoginPage } from '@/modules/account/LoginPage'
-import { UserCreatePage } from '@/modules/admin/UserForms'
-import { UserDetailPage, UsersPage } from '@/modules/admin/UsersPage'
-import * as buying from '@/modules/buying/pages'
-import { DashboardPage } from '@/modules/dashboard/DashboardPage'
-import * as master from '@/modules/master/pages'
-import { NotificationsPage } from '@/modules/notification/NotificationsPage'
-import { AgingPage } from '@/modules/payment/AgingPage'
-import * as payment from '@/modules/payment/pages'
-import { IntegrityPage, RegisterPage } from '@/modules/report/pages'
-import * as selling from '@/modules/selling/pages'
-import * as stockDocs from '@/modules/stock/doc-pages'
-import { StockBalancePage, StockLedgerPage } from '@/modules/stock/pages'
 import { AppShell } from './layout/AppShell'
 import { AuthLayout } from './layout/AuthLayout'
 import { NotFound, RouteError } from './layout/ErrorPages'
 import { navItem } from './nav'
-import { ThemePreviewPage } from './theme/ThemePreviewPage'
+
+/** Tách chunk theo module: mỗi file pages chỉ tải khi vào route của nó (Suspense ở AppShell). */
+function lz<M, K extends keyof M>(load: () => Promise<M>, key: K) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return lazy(() => load().then((m) => ({ default: m[key] as M[K] & ComponentType<any> })))
+}
+const buyingP = () => import('@/modules/buying/pages')
+const sellingP = () => import('@/modules/selling/pages')
+const paymentP = () => import('@/modules/payment/pages')
+const stockDocsP = () => import('@/modules/stock/doc-pages')
+const stockP = () => import('@/modules/stock/pages')
+const masterP = () => import('@/modules/master/pages')
+const reportP = () => import('@/modules/report/pages')
+const adminP = () => import('@/modules/admin/UsersPage')
+
+const DashboardPage = lz(() => import('@/modules/dashboard/DashboardPage'), 'DashboardPage')
+const AccountPage = lz(() => import('@/modules/account/AccountPage'), 'AccountPage')
+const NotificationsPage = lz(() => import('@/modules/notification/NotificationsPage'), 'NotificationsPage')
+const AgingPage = lz(() => import('@/modules/payment/AgingPage'), 'AgingPage')
+const UserCreatePage = lz(() => import('@/modules/admin/UserForms'), 'UserCreatePage')
+const UsersPage = lz(adminP, 'UsersPage')
+const UserDetailPage = lz(adminP, 'UserDetailPage')
+const IntegrityPage = lz(reportP, 'IntegrityPage')
+const RegisterPage = lz(reportP, 'RegisterPage')
+const StockBalancePage = lz(stockP, 'StockBalancePage')
+const StockLedgerPage = lz(stockP, 'StockLedgerPage')
+const ThemePreviewPage = lz(() => import('./theme/ThemePreviewPage'), 'ThemePreviewPage')
+
+const buying = {
+  PurchaseOrderList: lz(buyingP, 'PurchaseOrderList'),
+  PurchaseOrderDetail: lz(buyingP, 'PurchaseOrderDetail'),
+  PurchaseOrderNew: lz(buyingP, 'PurchaseOrderNew'),
+  PurchaseReceiptList: lz(buyingP, 'PurchaseReceiptList'),
+  PurchaseReceiptDetail: lz(buyingP, 'PurchaseReceiptDetail'),
+  PurchaseReceiptNew: lz(buyingP, 'PurchaseReceiptNew'),
+  PurchaseInvoiceList: lz(buyingP, 'PurchaseInvoiceList'),
+  PurchaseInvoiceDetail: lz(buyingP, 'PurchaseInvoiceDetail'),
+  PurchaseInvoiceNew: lz(buyingP, 'PurchaseInvoiceNew'),
+}
+const selling = {
+  SalesOrderList: lz(sellingP, 'SalesOrderList'),
+  SalesOrderDetail: lz(sellingP, 'SalesOrderDetail'),
+  SalesOrderNew: lz(sellingP, 'SalesOrderNew'),
+  DeliveryNoteList: lz(sellingP, 'DeliveryNoteList'),
+  DeliveryNoteDetail: lz(sellingP, 'DeliveryNoteDetail'),
+  DeliveryNoteNew: lz(sellingP, 'DeliveryNoteNew'),
+  SalesInvoiceList: lz(sellingP, 'SalesInvoiceList'),
+  SalesInvoiceDetail: lz(sellingP, 'SalesInvoiceDetail'),
+  SalesInvoiceNew: lz(sellingP, 'SalesInvoiceNew'),
+}
+const payment = {
+  PaymentEntryList: lz(paymentP, 'PaymentEntryList'),
+  PaymentEntryDetail: lz(paymentP, 'PaymentEntryDetail'),
+  PaymentEntryNew: lz(paymentP, 'PaymentEntryNew'),
+}
+const stockDocs = {
+  StockEntryList: lz(stockDocsP, 'StockEntryList'),
+  StockEntryDetail: lz(stockDocsP, 'StockEntryDetail'),
+  StockEntryNew: lz(stockDocsP, 'StockEntryNew'),
+}
+const master = {
+  ItemsPage: lz(masterP, 'ItemsPage'),
+  ItemGroupsPage: lz(masterP, 'ItemGroupsPage'),
+  UomsPage: lz(masterP, 'UomsPage'),
+  WarehousesPage: lz(masterP, 'WarehousesPage'),
+  CustomersPage: lz(masterP, 'CustomersPage'),
+  SuppliersPage: lz(masterP, 'SuppliersPage'),
+  ModesOfPaymentPage: lz(masterP, 'ModesOfPaymentPage'),
+}
 
 /** Trang đơn: quyền + breadcrumb lấy từ nav.ts. */
 function page(path: string, element: ReactNode): RouteObject {

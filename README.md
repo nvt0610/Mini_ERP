@@ -2,9 +2,10 @@
 
 [![CI](https://github.com/nvt0610/Mini_ERP/actions/workflows/ci.yml/badge.svg)](https://github.com/nvt0610/Mini_ERP/actions/workflows/ci.yml)
 
-Backend quản lý kho + mua bán cho doanh nghiệp nhỏ, mô phỏng lõi **ERPNext**: vòng đời chứng từ, sổ kho, giá vốn bình quân, luồng **Procure to Pay** và **Order to Cash**, công nợ. Tên DocType / field / status giữ đúng ERPNext để sau dễ chuyển đổi.
+Quản lý kho + mua bán cho doanh nghiệp nhỏ (backend NestJS + frontend React), mô phỏng lõi **ERPNext**: vòng đời chứng từ, sổ kho, giá vốn bình quân, luồng **Procure to Pay** và **Order to Cash**, công nợ. Tên DocType / field / status giữ đúng ERPNext để sau dễ chuyển đổi.
 
-**Stack:** NestJS 11 · TypeScript · Prisma 6 · PostgreSQL 17 · Redis + BullMQ · JWT · Jest + Supertest · Docker Compose · GitHub Actions
+**Stack:** NestJS 11 · TypeScript · Prisma 6 · PostgreSQL 17 · Redis + BullMQ · JWT · Jest + Supertest · Docker Compose · GitHub Actions\
+**Frontend:** React 19 · Vite · shadcn/ui + Tailwind v4 · TanStack Query/Table · RHF + Zod · openapi-fetch · Vitest + Playwright — xem [frontend/README.md](frontend/README.md)
 
 ## Tính năng
 
@@ -67,6 +68,39 @@ npm run test:e2e          # e2e trên Postgres thật
 
 E2E chạy app thật + DB thật, gồm: vòng đời từng chứng từ, nhận/giao/lên hoá đơn vượt số lượng, chặn cancel ngược chiều, trả hàng, **request song song** (2 lệnh xuất tranh tồn, 2 phiếu thu vượt nợ, 2 lệnh chuyển kho ngược chiều), bất biến *tồn = Σ sổ kho*, phân quyền từng role, và một bài **trọn vòng** PO → PR → PINV → phiếu chi / SO → DN → SINV → phiếu thu. CI chạy lint, build, unit và e2e mỗi lần push.
 
+## Deploy miễn phí (Cloudflare Pages + Render + Neon)
+
+| Phần | Dịch vụ (gói Free) | Ghi chú |
+|---|---|---|
+| Frontend | Cloudflare Pages | Static, không ngủ. SPA fallback tự bật; header cache trong `frontend/public/_headers` |
+| Backend | Render Web Service (Docker) | Cấu hình `render.yaml`. Ngủ sau 15 phút không có request, lần gọi đầu sau đó chờ ~1 phút |
+| PostgreSQL | Neon | 1 GB, tự tắt compute khi rảnh |
+| Redis | Không dùng | Thiếu `REDIS_URL` → job chạy ngay sau commit, **không có lịch cron** (đánh dấu quá hạn: nút "Làm mới quá hạn" ở trang Công nợ, ADMIN) |
+
+**1. Neon** — tạo project (region Singapore), copy chuỗi kết nối **Direct** (không phải pooled), thêm `?sslmode=require&connect_timeout=15`.
+
+**2. Render** — New → Blueprint → chọn repo này (đọc `render.yaml`). Điền:
+- `DATABASE_URL` = chuỗi Neon ở bước 1
+- `CORS_ORIGIN` = URL Cloudflare Pages (bước 3, điền sau cũng được)
+
+`JWT_ACCESS_SECRET` Render tự sinh. Container tự chạy `prisma migrate deploy` khi khởi động. Deploy tự động sau khi CI xanh và chỉ khi `backend/` đổi. Kiểm tra: `https://<tên>.onrender.com/api/health`.
+
+**3. Cloudflare Pages** — Workers & Pages → Create → Pages → Connect to Git:
+- Root directory: `frontend` · Build command: `npm run build` · Output: `dist`
+- Biến môi trường: `VITE_API_ORIGIN=https://<tên>.onrender.com`, `NODE_VERSION=22`; bản demo công khai thêm `VITE_DEMO_MODE=true` (+ `VITE_DEMO_PASSWORD`, `VITE_DEMO_ADMIN_EMAIL` nếu muốn điền sẵn đăng nhập)
+
+**4. Seed dữ liệu** — gói Free của Render không có shell, chạy seed từ máy mình trỏ vào Neon (mật khẩu lấy từ `SEED_*` trong `backend/.env`):
+
+```powershell
+cd backend
+$env:DATABASE_URL = "<chuỗi Neon>"
+npm run prisma:seed       # ADMIN + phương thức thanh toán
+npm run seed:demo         # tuỳ chọn: danh mục + user mỗi role
+npm run seed:demo-docs    # tuỳ chọn: chứng từ mẫu
+```
+
+**5.** Quay lại Render đặt `CORS_ORIGIN` đúng URL Pages (nhiều origin cách nhau dấu phẩy) nếu chưa đặt.
+
 ## Phân quyền
 
 | Role | Làm được |
@@ -87,6 +121,8 @@ backend/
                      jobs (BullMQ), validation, swagger helpers, ngày nghiệp vụ
   src/modules/       auth · master · stock · buying · selling · payment · notification
   test/              e2e theo module
+frontend/            React SPA: modules theo nghiệp vụ, bộ chứng từ dùng chung, e2e Playwright
+render.yaml          Blueprint deploy backend lên Render
 docs/                tổng quan & quyết định, schema DB, phân quyền, tiến độ
 .claude/skills/      quy ước dự án, nghiệp vụ chứng từ, sổ kho, bài học đã gặp
 ```

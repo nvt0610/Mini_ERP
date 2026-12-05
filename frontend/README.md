@@ -20,7 +20,7 @@ Backend phải chạy ở `:3000` (xem README gốc). Dữ liệu thử: `npm ru
 | `npm run gen:api` | Sinh `src/api/schema.d.ts` từ `openapi.json` (chạy `npm run openapi:dump` ở `backend/` trước nếu backend đổi DTO) |
 | `npm run lint` · `npm run typecheck` | ESLint · `tsc -b` |
 | `npm test` | Vitest (quyền, Decimal, ngày, refresh token) |
-| `npm run e2e` | Playwright smoke — cần backend + seed demo, `E2E_PASSWORD`, `npx playwright install chromium` lần đầu |
+| `npm run e2e` | Playwright: smoke theo role, luồng mua/bán trọn vòng qua UI, a11y form, theme. Cần backend + seed demo và `E2E_ADMIN_*` trong `.env.local` (global-setup tạo user QA mỗi role). Dùng Chrome có sẵn: `E2E_CHANNEL=chrome`; không thì `npx playwright install chromium` lần đầu |
 | `npm run build` | Build production |
 
 ## Đổi giao diện
