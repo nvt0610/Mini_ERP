@@ -18,7 +18,7 @@
 
 - Quyền của user = **hợp** quyền các role đang có. Vd. thủ kho kiêm nhận hàng → `STOCK + PURCHASE`; bán hàng kiêm coi kho → `SALES + STOCK`.
 - Có `ADMIN` thì không cần gán thêm role khác.
-- Đổi role chỉ ADMIN làm. Đổi xong có hiệu lực từ access token kế tiếp (token hiện tại vẫn giữ roles cũ đến khi hết hạn).
+- Đổi role chỉ ADMIN làm, **có hiệu lực ngay** (guard đọc role từ DB mỗi request). Khoá user hoặc đổi mật khẩu → access token đang dùng bị 401 ngay.
 - User phải còn ít nhất 1 role; hệ thống phải còn ít nhất 1 ADMIN đang `enabled`.
 
 ## 3. Quyền chung (mọi user đã đăng nhập)
@@ -100,7 +100,8 @@ User nhiều role nhận 1 notification, không nhận trùng.
 
 ## 6. Cài đặt trong code
 
-- Access token chứa `roles: Role[]`; `@CurrentUser()` trả `{ id, roles }`.
+- Access token chứa `roles` (chỉ để FE hiển thị) và `tv` (token_version); guard đọc user + role mới nhất từ DB; `@CurrentUser()` trả `{ id, roles }`.
+- `GET /api/reports/integrity` (kiểm tra toàn vẹn dữ liệu): chỉ ADMIN.
 - `JwtAuthGuard` global, `@Public()` cho login/refresh/logout/health.
 - `@Roles('PURCHASE', 'STOCK')` = cho qua nếu user có **ít nhất 1** role trong danh sách; có `ADMIN` luôn qua.
 - Payment Entry dùng chung 1 controller → service kiểm tra thêm: `Pay` cần PURCHASE, `Receive` cần SALES; danh sách chỉ trả loại phiếu user có quyền.

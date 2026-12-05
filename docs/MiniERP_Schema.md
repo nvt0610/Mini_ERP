@@ -22,6 +22,7 @@ erDiagram
         string password_hash
         string full_name
         bool enabled
+        int token_version
     }
     user_role {
         uuid user_id PK,FK
@@ -49,7 +50,7 @@ erDiagram
     }
 ```
 
-> Enum: `user_role.role` = ADMIN | STOCK | SALES | PURCHASE (1 user nhiều role, PK `(user_id, role)`, xem `MiniERP_Roles.md`); `notification.kind` = STOCK_LOW | INVOICE_OVERDUE | …; `naming_series.prefix` = PO- / PR- / SINV- …
+> Enum: `user_role.role` = ADMIN | STOCK | SALES | PURCHASE (1 user nhiều role, PK `(user_id, role)`, xem `MiniERP_Roles.md`); `notification.kind` = STOCK_LOW | INVOICE_OVERDUE | DATA_INTEGRITY; `user.token_version` tăng khi đổi/đặt lại mật khẩu → access token cũ hết hiệu lực ngay; `naming_series.prefix` = PO- / PR- / SINV- …
 
 > `naming_series` đứng riêng (không có quan hệ) là đúng: nó là bộ đếm dùng chung, không thuộc bảng nào.
 
@@ -374,6 +375,27 @@ erDiagram
 - Thứ tự ưu tiên status hoá đơn: `Paid` (outstanding = 0) > `Overdue` (outstanding > 0 và `due_date` < hôm nay) > `Partly Paid` > `Unpaid`.
 - CHECK constraint (thêm tay trong migration): `docstatus IN (0,1,2)`; `status` khớp `docstatus`; `bin.actual_qty >= 0`; `payment_entry.paid_amount > 0`; PR/DN `is_return` ⇔ `return_against IS NOT NULL`; các cột `*_qty` tích luỹ (`received/delivered/billed/returned_qty`) `>= 0`.
 - Partial unique `stock_ledger_entry(voucher_detail_id, warehouse_id) WHERE is_cancelled = false` → 1 dòng chứng từ không ghi sổ 2 lần vào cùng kho (Transfer vẫn ghi 2 kho).
+
+## View báo cáo (migration `report_views`)
+
+| View | Nội dung |
+|---|---|
+| `v_sales_register` / `v_purchase_register` | Hoá đơn đã submit + tên đối tác, tổng, đã trả, còn nợ, status, số dòng |
+| `v_stock_balance` | Tồn theo item × kho + nhóm hàng, giá vốn, giá trị, `below_min_qty` |
+| `v_stock_ledger` | Sổ kho còn hiệu lực (ẩn bút toán gốc + đảo ngược đã huỷ) |
+| `v_accounts_receivable` / `v_accounts_payable` | Hoá đơn còn nợ + `age_days` (từ hạn, không có hạn thì từ ngày HĐ, giờ VN) |
+
+Prisma không quản lý view: sửa view = migration mới `CREATE OR REPLACE VIEW`; sau đó chạy lại `npm run db:bi-user` để cấp quyền cho user BI.
+
+## Migration
+
+| Migration | Nội dung |
+|---|---|
+| `init_schema` | 29 bảng, index, CHECK docstatus / tồn âm / trả hàng |
+| `returns_and_status` | Số ròng + `returned_qty`, `billed_qty`, `per_billed/per_returned`, status khớp docstatus, partial unique SLE |
+| `erpnext_text_enums` | Loại/trạng thái từ Postgres enum → text + CHECK (chữ ERPNext) |
+| `report_views` | 6 view báo cáo |
+| `token_version_integrity` | `user.token_version`, `notification_kind` thêm `DATA_INTEGRITY` |
 - FK tới master/chứng từ nguồn là `ON DELETE RESTRICT`; bảng dòng `ON DELETE CASCADE` theo header (chỉ có tác dụng khi xoá Draft).
 - Prisma: `updated_at` là `@updatedAt` (không có default ở DB) → câu SQL raw INSERT/UPDATE phải tự set `updated_at = now()`.
 - Chừa mở rộng: thêm `company_id` (SaaS), `uom_conversion`, `price_list`, `is_return` trên invoice (Credit/Debit Note).

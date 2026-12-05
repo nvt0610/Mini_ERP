@@ -8,7 +8,12 @@ import { Role } from '@prisma/client';
 import { Roles } from '../../common/auth/roles.decorator';
 import { ErrorResponse } from '../../common/dto/response.dto';
 import { ApiCrudController } from '../../common/swagger/crud-docs';
-import { RegisterPageView, RegisterQueryDto } from './report.dto';
+import {
+  IntegrityReportView,
+  RegisterPageView,
+  RegisterQueryDto,
+} from './report.dto';
+import { IntegrityReport, IntegrityService } from './integrity.service';
 import { RegisterPage, RegisterService } from './register.service';
 
 /** Bảng kê (docs/MiniERP_Roles.md mục 4 — Báo cáo). */
@@ -16,7 +21,10 @@ import { RegisterPage, RegisterService } from './register.service';
 @ApiForbiddenResponse({ type: ErrorResponse, description: 'Không đủ quyền' })
 @Controller('reports')
 export class ReportController {
-  constructor(private readonly registers: RegisterService) {}
+  constructor(
+    private readonly registers: RegisterService,
+    private readonly integrity: IntegrityService,
+  ) {}
 
   @Get('sales-register')
   @Roles(Role.SALES)
@@ -39,5 +47,17 @@ export class ReportController {
   @ApiOkResponse({ type: RegisterPageView })
   purchase(@Query() q: RegisterQueryDto): Promise<RegisterPage> {
     return this.registers.register('purchase', q);
+  }
+
+  @Get('integrity')
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: 'Kiểm tra toàn vẹn dữ liệu (ADMIN)',
+    description:
+      'So số đang lưu với số tính lại từ chứng từ: Bin = Σ sổ kho, công nợ hoá đơn = tổng − thanh toán, received/delivered/billed_qty trên PO/SO. Chỉ đọc. Job chạy 01:00 hằng ngày và báo ADMIN khi lệch.',
+  })
+  @ApiOkResponse({ type: IntegrityReportView })
+  integrityCheck(): Promise<IntegrityReport> {
+    return this.integrity.run(false);
   }
 }

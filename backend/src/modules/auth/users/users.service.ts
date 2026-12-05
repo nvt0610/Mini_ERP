@@ -144,6 +144,7 @@ export class UsersService {
         where: { id },
         data: {
           password_hash: await hashPassword(password),
+          token_version: { increment: 1 }, // access token cũ hết hiệu lực ngay
           updated_by: actor,
         },
       }),

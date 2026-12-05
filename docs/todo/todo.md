@@ -1,38 +1,28 @@
 # Mini ERP — TODO Backend
 
-> Đọc file này đầu mỗi phiên làm việc. Làm xong mục nào: đánh `[x]`, ghi commit/ngày, và cập nhật `docs/MiniERP_Overview.md` nếu là tính năng.
-> Frontend không nằm trong file này. Cập nhật lần cuối: 2026-12-05 (xong nhóm "Nên làm sớm").
+> Đọc file này đầu mỗi phiên làm việc. Làm xong mục nào: chuyển xuống "Đã xong" kèm commit, và cập nhật `docs/MiniERP_Overview.md` nếu là tính năng / quyết định.
+> Frontend không nằm trong file này. Cập nhật lần cuối: 2026-12-05.
 
-## Nên làm sớm (nhỏ, ảnh hưởng thật)
+## Còn lại
 
-- [x] CI chạy test BullMQ với Redis thật (`jobs-redis.e2e-spec.ts`) — qua ở `e7eca24`
-- [x] **Graceful shutdown**: `enableShutdownHooks()` + `exec node` trong Dockerfile (node là PID 1 nhận SIGTERM) — `docker stop` thoát mã 0 trong ~1s
-- [x] **CORS theo env**: `CORS_ORIGIN` (nhiều origin, phẩy), kiểm tra định dạng lúc khởi động
-- [x] **Chạy thật `docker compose up`**: 3 service healthy, migration tự áp, BullMQ + Redis tạo thông báo qua worker; seed biên dịch sẵn (`npm run seed:prod` / `seed:demo:prod` trong container)
-- [x] **`TRUST_PROXY`** (true / số tầng / danh sách IP) cho rate limit sau proxy
+- [ ] **Deploy** — **cần user chọn** nơi chạy (VPS tự quản / Render / Fly.io…) + tài khoản.
+  - Postgres + Redis managed (hoặc chạy chung `docker-compose.yml` trên VPS)
+  - Biến môi trường production: `JWT_ACCESS_SECRET`, `DATABASE_URL`, `REDIS_URL`, `CORS_ORIGIN`, `TRUST_PROXY`, `LOG_LEVEL`, `SWAGGER_ENABLED`
+  - Sau deploy: `seed:prod` (ADMIN), `db:bi-user:prod` nếu dùng Power BI; HTTPS ở reverse proxy
 
-## Vận hành / triển khai
+## Ý tưởng sau này (chưa lên kế hoạch)
 
-- [ ] **Deploy** (lộ trình tuần 8): **cần user chọn** nơi chạy (VPS / Render / Fly…) + tài khoản; Postgres + Redis managed, biến môi trường production (`CORS_ORIGIN`, `TRUST_PROXY`, `LOG_LEVEL`…)
-- [x] **User DB chỉ đọc cho Power BI**: `npm run db:bi-user` (container: `db:bi-user:prod`) — chỉ SELECT trên view `v_*`, bảng gốc bị từ chối; chạy lại sau migration thêm view
-- [x] **Log có cấu trúc + request id**: pino (JSON ở production, pretty ở dev), `x-request-id` nhận/trả, không ghi Authorization, mọi log Nest kể cả lỗi 500 đi qua pino; `LOG_LEVEL`
-- [x] **Prisma 7**: `backend/prisma.config.ts` (nạp dotenv, seed), bỏ `package.json#prisma`, image Docker có file config
-- [x] **CI tách job**: `backend-check` (lint, build, unit) ‖ `backend-e2e` (Postgres + Redis) ‖ `frontend`
+- Cache Redis cho báo cáo — chỉ khi có số đo chậm (Overview mục 9, quyết định 12)
+- Các mục "Không làm" ở Overview mục 4 (Credit/Debit Note, FIFO, đa tiền tệ, thuế, GL…) — chỉ làm khi đổi phạm vi dự án
+- Đa công ty: thêm `company_id` (đã chừa đường, Overview mục 8)
 
-## Bảo mật (nâng cấp, không gấp)
+## Đã xong
 
-- [ ] **Thu hồi access token ngay** khi user bị tắt / đổi role (hiện token cũ còn dùng tối đa 15 phút — giới hạn đã chấp nhận): thêm `token_version` vào user, kiểm tra ở guard
-
-## Báo cáo / dữ liệu
-
-- [ ] *(để sau)* **Cache Redis cho báo cáo** — chỉ làm khi query chậm; phải kèm xoá cache khi chứng từ thay đổi
-- [ ] *(gợi ý)* **Job kiểm tra toàn vẹn định kỳ**: Bin = Σ SLE, `outstanding_amount` khớp phiếu thu/chi → lệch thì báo ADMIN
-- [ ] *(tuỳ chọn)* **Seed chứng từ demo** bằng script gọi API (PO → PR → SO → DN → hoá đơn → thanh toán)
-
-## Ngoài phạm vi (đã chốt — không làm)
-
-Credit/Debit Note (hoàn tiền trên hoá đơn), repost giá vốn / posting lùi ngày, FIFO, Stock Reconciliation, Price List, đa tiền tệ, thuế, GL, serial/batch, workflow duyệt, Amend, thông báo email/WebSocket, đa công ty (`company_id` — đã chừa đường mở rộng). Nguồn: `docs/MiniERP_Overview.md` mục 4.
-
-## Đã xong (tham khảo nhanh)
-
-Auth (JWT + refresh xoay vòng, nhiều role, rate limit) · Master data · Stock (SLE, Bin, Moving Average, Stock Entry) · Buying (PO → PR → PINV, trả hàng) · Selling (SO → DN → SINV, trả hàng) · Payment (thu/chi, tuổi nợ AR/AP) · BullMQ + Notification (tồn thấp, quá hạn) · View báo cáo + Sales/Purchase Register · Swagger · Docker/Compose · CI · README · seed demo.
+| Nhóm | Việc | Commit |
+|---|---|---|
+| Nghiệp vụ | Auth, Master data, Stock, Buying, Selling, Payment, BullMQ + Notification, View báo cáo + Register | `b147c1c` → `e7eca24` |
+| Nên làm sớm | Graceful shutdown, `CORS_ORIGIN`, `TRUST_PROXY`, chạy thật Docker Compose, seed trong container, test BullMQ + Redis trong CI | `50bd48b` |
+| Vận hành | User DB chỉ đọc cho BI, log pino + request id, `prisma.config.ts`, CI tách 3 job | `50bd48b` |
+| Bảo mật | Thu hồi access token ngay (khoá user, đổi mật khẩu → `token_version`; role đọc từ DB mỗi request) | (commit này) |
+| Dữ liệu | Kiểm tra toàn vẹn (`GET /api/reports/integrity`, job 01:00 báo ADMIN), seed chứng từ demo qua service thật (`seed:demo-docs`) | (commit này) |
+| Tài liệu | Gộp docs: Overview viết lại làm tài liệu chính, bỏ `docs/archive` | (commit này) |

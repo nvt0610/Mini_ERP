@@ -15,8 +15,8 @@ Backend quản lý kho + mua bán cho doanh nghiệp nhỏ, mô phỏng lõi **E
 | Mua hàng | PO → PR (nhập kho) → PINV (phải trả) → phiếu chi; nhận từng phần, trả hàng NCC theo giá nhập gốc, đóng/mở PO |
 | Bán hàng | SO → DN (xuất kho theo giá vốn) → SINV (phải thu) → phiếu thu; khách trả hàng nhập lại theo giá vốn lúc xuất |
 | Thanh toán | 1 phiếu ↔ 1 hoá đơn, trả nhiều lần (Unpaid → Partly Paid → Paid), công nợ phải thu / phải trả theo tuổi nợ 0–30 / 31–60 / >60 |
-| Thông báo | BullMQ: cảnh báo tồn dưới mức tối thiểu, đánh dấu + báo hoá đơn quá hạn hằng ngày; API thông báo in-app |
-| Bảo mật | JWT + refresh token xoay vòng (phát hiện token bị dùng lại), 4 role, 1 user nhiều role, rate limit đăng nhập, helmet, kiểm tra env khi khởi động |
+| Thông báo | BullMQ: cảnh báo tồn dưới mức tối thiểu, đánh dấu + báo hoá đơn quá hạn hằng ngày, kiểm tra toàn vẹn dữ liệu hằng đêm; API thông báo in-app |
+| Bảo mật | JWT + refresh token xoay vòng (phát hiện token bị dùng lại), khoá user / đổi mật khẩu vô hiệu token **ngay**, 4 role, 1 user nhiều role, rate limit đăng nhập, helmet, kiểm tra env khi khởi động |
 
 ## Chạy nhanh bằng Docker
 
@@ -30,6 +30,7 @@ Swagger: <http://localhost:3000/api/docs>. Tạo ADMIN đầu tiên và dữ li�
 ```bash
 docker compose exec backend npm run seed:prod        # ADMIN + phương thức thanh toán
 docker compose exec backend npm run seed:demo:prod   # hàng, kho, khách, NCC, user mỗi role
+docker compose exec backend npm run seed:demo-docs:prod  # chứng từ mẫu: tồn đầu kỳ, PO/SO, hoá đơn, thanh toán
 ```
 
 Triển khai sau nginx / load balancer: đặt `CORS_ORIGIN` (origin của FE) và `TRUST_PROXY=1` để rate limit đăng nhập lấy đúng IP client.
@@ -49,6 +50,7 @@ npm ci
 npx prisma migrate deploy
 npm run prisma:seed      # ADMIN đầu tiên + phương thức thanh toán
 npm run seed:demo        # tuỳ chọn: hàng, kho, khách, NCC, user mỗi role
+npm run seed:demo-docs   # tuỳ chọn: chứng từ mẫu (tạo qua service thật)
 npm run start:dev        # http://localhost:3000/api/docs
 ```
 
@@ -91,8 +93,9 @@ docs/                tổng quan & quyết định, schema DB, phân quyền
 
 ## Tài liệu thiết kế
 
-- [MiniERP_Overview.md](docs/MiniERP_Overview.md) — phạm vi, luồng nghiệp vụ, quyết định đã chốt, phần đã làm
+- [MiniERP_Overview.md](docs/MiniERP_Overview.md) — tài liệu chính: ý tưởng, phạm vi, nghiệp vụ từng module, vận hành, quyết định đã chốt
 - [MiniERP_Schema.md](docs/MiniERP_Schema.md) — ERD, ràng buộc, ghi chú thiết kế
+- [docs/todo/todo.md](docs/todo/todo.md) — việc còn lại
 - [MiniERP_Roles.md](docs/MiniERP_Roles.md) — ma trận phân quyền
 
 Một số quyết định đáng chú ý: không lùi ngày chứng từ (ngày = ngày submit theo giờ VN), trạng thái lưu dạng dẫn xuất và có CHECK khớp `docstatus`, loại/trạng thái lưu đúng chữ ERPNext (text + CHECK thay vì Prisma enum), `payment_type` / đối tác của phiếu thu chi suy từ hoá đơn thay vì nhận từ client.

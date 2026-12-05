@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { PrismaClient, Role } from '@prisma/client';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { IntegrityService } from '../src/modules/report/integrity.service';
 import { createTestApp, createUser, truncateAll } from './utils/test-app';
 
 const PASSWORD = 'mat-khau-test-123';
@@ -217,5 +218,80 @@ describe('Report: Sales / Purchase Register (e2e)', () => {
       .get('/api/reports/sales-register?status=Sai')
       .set(as(Role.SALES))
       .expect(400);
+  });
+
+  describe('kiểm tra toàn vẹn dữ liệu', () => {
+    interface Report {
+      ok: boolean;
+      checks: string[];
+      issues: {
+        check: string;
+        ref: string;
+        expected: string;
+        actual: string;
+      }[];
+    }
+    const check = async () =>
+      (
+        await http()
+          .get('/api/reports/integrity')
+          .set(as(Role.ADMIN))
+          .expect(200)
+      ).body as Report;
+
+    it('dữ liệu tạo qua API → khớp hết', async () => {
+      const id = await salesInvoice(c1, 1000);
+      const pe = await http()
+        .post('/api/payment-entries')
+        .set(as(Role.SALES))
+        .send({
+          reference_doctype: 'Sales Invoice',
+          reference_id: id,
+          mode_of_payment_id: cash,
+          paid_amount: 400,
+        })
+        .expect(201);
+      await http()
+        .post(`/api/payment-entries/${(pe.body as { id: string }).id}/submit`)
+        .set(as(Role.SALES))
+        .expect(200);
+      const r = await check();
+      expect(r.ok).toBe(true);
+      expect(r.checks.length).toBeGreaterThanOrEqual(7);
+    });
+
+    it('sửa tay DB làm lệch công nợ → phát hiện + báo ADMIN (1 thông báo, không spam)', async () => {
+      const id = await salesInvoice(c1, 1000);
+      await prisma.salesInvoice.update({
+        where: { id },
+        data: { outstanding_amount: 999 },
+      });
+      const r = await check();
+      expect(r.ok).toBe(false);
+      expect(r.issues).toEqual([
+        {
+          check: 'Công nợ Sales Invoice = tổng − phiếu thu',
+          ref: 'SINV-0001',
+          expected: '1000',
+          actual: '999',
+        },
+      ]);
+
+      // Job hằng ngày: có lệch → thông báo DATA_INTEGRITY cho ADMIN, chạy lại không tạo thêm
+      const integrity = app.get(IntegrityService);
+      await integrity.run(true);
+      await integrity.run(true);
+      const notes = await prisma.notification.findMany({
+        where: { kind: 'DATA_INTEGRITY' },
+        include: { user: { select: { email: true } } },
+      });
+      expect(notes.map((n) => n.user.email)).toEqual(['admin@test.local']);
+    });
+
+    it('chỉ ADMIN', async () => {
+      for (const role of [Role.SALES, Role.PURCHASE, Role.STOCK]) {
+        await http().get('/api/reports/integrity').set(as(role)).expect(403);
+      }
+    });
   });
 });

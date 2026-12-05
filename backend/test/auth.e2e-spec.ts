@@ -338,4 +338,83 @@ describe('Auth & Users (e2e)', () => {
         .expect(404);
     });
   });
+
+  describe('thu hồi access token ngay (không chờ hết 15 phút)', () => {
+    it('khoá user → access token đang dùng bị 401 ngay', async () => {
+      const admin = await login('admin@test.local');
+      const sales = await login('sales@test.local');
+      await http()
+        .get('/api/auth/me')
+        .set(bearer(sales.access_token))
+        .expect(200);
+      await http()
+        .patch(`/api/users/${sales.user.id}`)
+        .set(bearer(admin.access_token))
+        .send({ enabled: false })
+        .expect(200);
+      await http()
+        .get('/api/auth/me')
+        .set(bearer(sales.access_token))
+        .expect(401);
+    });
+
+    it('gỡ role → token cũ mất quyền ngay; thêm role → có quyền ngay', async () => {
+      const admin = await login('admin@test.local');
+      const sales = await login('sales@test.local');
+      await http()
+        .get('/api/customers')
+        .set(bearer(sales.access_token))
+        .expect(200);
+      await http()
+        .post('/api/customers')
+        .set(bearer(sales.access_token))
+        .send({ customer_name: 'KH A' })
+        .expect(201);
+      await http()
+        .patch(`/api/users/${sales.user.id}`)
+        .set(bearer(admin.access_token))
+        .send({ roles: ['STOCK'] })
+        .expect(200);
+      await http()
+        .post('/api/customers')
+        .set(bearer(sales.access_token))
+        .send({ customer_name: 'KH B' })
+        .expect(403);
+      await http()
+        .post('/api/item-groups')
+        .set(bearer(sales.access_token))
+        .send({ name: 'Nhóm mới' })
+        .expect(201);
+    });
+
+    it('đổi mật khẩu / ADMIN đặt lại mật khẩu → access token cũ 401 ngay', async () => {
+      const admin = await login('admin@test.local');
+      const sales = await login('sales@test.local');
+      await http()
+        .post('/api/auth/change-password')
+        .set(bearer(sales.access_token))
+        .send({ current_password: PASSWORD, new_password: 'mat-khau-moi-456' })
+        .expect(204);
+      await http()
+        .get('/api/auth/me')
+        .set(bearer(sales.access_token))
+        .expect(401);
+
+      const again = await login('sales@test.local', 'mat-khau-moi-456');
+      await http()
+        .put(`/api/users/${again.user.id}/password`)
+        .set(bearer(admin.access_token))
+        .send({ password: 'mat-khau-admin-dat' })
+        .expect(204);
+      await http()
+        .get('/api/auth/me')
+        .set(bearer(again.access_token))
+        .expect(401);
+      // ADMIN đổi mật khẩu người khác không ảnh hưởng token của ADMIN
+      await http()
+        .get('/api/auth/me')
+        .set(bearer(admin.access_token))
+        .expect(200);
+    });
+  });
 });

@@ -99,7 +99,11 @@ export class AuthService {
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: userId },
-        data: { password_hash: await hashPassword(next), updated_by: userId },
+        data: {
+          password_hash: await hashPassword(next),
+          token_version: { increment: 1 }, // access token cũ hết hiệu lực ngay
+          updated_by: userId,
+        },
       }),
       this.revokeAllForUserQuery(userId),
     ]);
@@ -117,7 +121,15 @@ export class AuthService {
   }
 
   private async issueTokens(user: UserView): Promise<TokenPair> {
-    const payload: AccessTokenPayload = { sub: user.id, roles: user.roles };
+    const { token_version } = await this.prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { token_version: true },
+    });
+    const payload: AccessTokenPayload = {
+      sub: user.id,
+      roles: user.roles,
+      tv: token_version,
+    };
     const access_token = await this.jwt.signAsync(payload, {
       expiresIn: this.config.accessTtlSeconds,
     });

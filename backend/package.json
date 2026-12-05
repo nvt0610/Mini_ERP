@@ -25,11 +25,13 @@
     "test:db:prepare": "node test/prepare-test-db.js",
     "lint:check": "eslint \"{src,test,prisma}/**/*.ts\"",
     "seed:demo": "ts-node prisma/seed-demo.ts",
-    "build:seed": "tsc --outDir dist-seed --rootDir . --module commonjs --target es2022 --esModuleInterop --skipLibCheck --strict prisma/seed.ts prisma/seed-demo.ts prisma/bi-readonly-user.ts",
+    "build:seed": "tsc --outDir dist-seed --rootDir . --module commonjs --target es2022 --esModuleInterop --skipLibCheck --strict prisma/seed.ts prisma/seed-demo.ts prisma/bi-readonly-user.ts prisma/seed-demo-docs.ts --experimentalDecorators --emitDecoratorMetadata",
     "seed:prod": "node dist-seed/prisma/seed.js",
     "seed:demo:prod": "node dist-seed/prisma/seed-demo.js",
     "db:bi-user": "ts-node prisma/bi-readonly-user.ts",
-    "db:bi-user:prod": "node dist-seed/prisma/bi-readonly-user.js"
+    "db:bi-user:prod": "node dist-seed/prisma/bi-readonly-user.js",
+    "seed:demo-docs": "ts-node prisma/seed-demo-docs.ts",
+    "seed:demo-docs:prod": "node dist-seed/prisma/seed-demo-docs.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

@@ -71,6 +71,26 @@ export class RegisterTotalsView {
   outstanding_amount!: string;
 }
 
+export class IntegrityIssueView {
+  /** @example Bin = Σ sổ kho */
+  check!: string;
+  /** Chứng từ / dòng lệch @example BUT-XANH @ Kho chính */
+  ref!: string;
+  /** Giá trị tính lại từ chứng từ gốc @example "15" */
+  expected!: string;
+  /** Giá trị đang lưu @example "14" */
+  actual!: string;
+}
+
+export class IntegrityReportView {
+  checked_at!: Date;
+  /** true = mọi số khớp */
+  ok!: boolean;
+  checks!: string[];
+  @ApiProperty({ type: [IntegrityIssueView] })
+  issues!: IntegrityIssueView[];
+}
+
 export class RegisterPageView {
   @ApiProperty({ type: [RegisterRowView] })
   data!: RegisterRowView[];
