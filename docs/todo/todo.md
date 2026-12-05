@@ -28,5 +28,5 @@
 | Vận hành | User DB chỉ đọc cho BI, log pino + request id, `prisma.config.ts`, CI tách 3 job | `50bd48b` |
 | Bảo mật | Thu hồi access token ngay (khoá user, đổi mật khẩu → `token_version`; role đọc từ DB mỗi request) | `37b4611` |
 | Dữ liệu | Kiểm tra toàn vẹn (`GET /api/reports/integrity`, job 01:00 báo ADMIN), seed chứng từ demo qua service thật (`seed:demo-docs`) | `37b4611` |
-| API cho FE | Filter danh sách chứng từ (ngày, nhiều status, chứng từ nguồn, `outstanding`), `GET /<doc>/:id/connections`, tên chứng từ nguồn trên dòng, tồn thấp trên `stock/balance` | (commit này) |
+| API cho FE | Filter danh sách chứng từ (ngày, nhiều status, chứng từ nguồn, `outstanding`), `GET /<doc>/:id/connections`, tên chứng từ nguồn trên dòng, tồn thấp trên `stock/balance` | `421c0bf` |
 | Tài liệu | Gộp docs: Overview viết lại làm tài liệu chính, bỏ `docs/archive` | `37b4611` |
