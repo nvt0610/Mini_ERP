@@ -1,54 +1,44 @@
-# React + TypeScript + Vite
+# Mini ERP — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + Vite + TypeScript, shadcn/ui + Tailwind v4, TanStack Query/Table, React Router, RHF + Zod, openapi-fetch.
+Kế hoạch & checklist: [`docs/todo/frontend-todo.md`](../docs/todo/frontend-todo.md) · đặc tả trang: [`docs/MiniERP_Frontend_Pages.md`](../docs/MiniERP_Frontend_Pages.md).
 
-Currently, two official plugins are available:
+## Chạy
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default tseslint.config({
-  extends: [
-    // Remove ...tseslint.configs.recommended and replace with this
-    ...tseslint.configs.recommendedTypeChecked,
-    // Alternatively, use this for stricter rules
-    ...tseslint.configs.strictTypeChecked,
-    // Optionally, add this for stylistic rules
-    ...tseslint.configs.stylisticTypeChecked,
-  ],
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
+```bash
+cp .env.example .env.local   # tuỳ chọn
+npm install
+npm run dev                  # http://localhost:5173 (proxy /api → backend :3000)
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Backend phải chạy ở `:3000` (xem README gốc). Dữ liệu thử: `npm run seed:demo && npm run seed:demo-docs` trong `backend/`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Lệnh
 
-export default tseslint.config({
-  plugins: {
-    // Add the react-x and react-dom plugins
-    'react-x': reactX,
-    'react-dom': reactDom,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended typescript rules
-    ...reactX.configs['recommended-typescript'].rules,
-    ...reactDom.configs.recommended.rules,
-  },
-})
+| Lệnh | Việc |
+|---|---|
+| `npm run gen:api` | Sinh `src/api/schema.d.ts` từ `openapi.json` (chạy `npm run openapi:dump` ở `backend/` trước nếu backend đổi DTO) |
+| `npm run lint` · `npm run typecheck` | ESLint · `tsc -b` |
+| `npm test` | Vitest (quyền, Decimal, ngày, refresh token) |
+| `npm run e2e` | Playwright smoke — cần backend + seed demo, `E2E_PASSWORD`, `npx playwright install chromium` lần đầu |
+| `npm run build` | Build production |
+
+## Đổi giao diện
+
+- Màu: `src/styles/themes.css` — mỗi theme chỉ là `--brand-h` / `--brand-c`; thêm theme mới thì khai báo thêm trong `src/app/theme/themes.ts`.
+- Kích thước, font, mật độ: `src/styles/tokens.css`.
+- Xem toàn bộ token / badge / nút: `/dev/theme` (chỉ bản dev).
+- Component chỉ dùng token (`bg-primary`, `text-tone-danger-fg`, `h-control`…), không dùng màu Tailwind thô.
+
+## Cấu trúc
+
+```
+src/
+  styles/     tokens.css, themes.css, tailwind.css
+  app/        router.tsx, nav.ts (menu + quyền + breadcrumb), providers.tsx, layout/, theme/
+  api/        schema.d.ts (sinh), client.ts (auth + refresh), resource.ts (hook CRUD), errors.ts
+  auth/       AuthProvider, permissions.ts (ma trận quyền), guards
+  components/ ui/ (shadcn) · erp/ (DataTable, filters, LinkSelect, MasterCrudPage, doc/DocList, doc/DocDetail…)
+  lib/        decimal.ts, date.ts, labels.ts
+  modules/    master, buying, selling, payment, stock, report, admin, notification, dashboard, account
 ```

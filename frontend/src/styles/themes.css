@@ -1,0 +1,136 @@
+/*
+ * THEME — đổi màu toàn app ở đây.
+ *
+ * Mỗi theme chỉ cần 2 số (OKLCH): --brand-h (tông màu 0–360) và --brand-c (độ đậm 0–0.25).
+ * Mọi màu semantic bên dưới tự suy ra từ đó, cho cả sáng (:root) và tối (.dark).
+ * Thêm theme mới: copy một khối [data-theme='...'], đổi 2 số, rồi thêm vào src/app/theme/themes.ts.
+ * Muốn chỉnh riêng một màu cho một theme: ghi đè biến đó trong khối của theme.
+ */
+
+[data-theme='indigo'] { --brand-h: 275; --brand-c: 0.19; }
+[data-theme='blue']   { --brand-h: 250; --brand-c: 0.17; }
+[data-theme='emerald'] { --brand-h: 160; --brand-c: 0.13; }
+[data-theme='amber']  { --brand-h: 60;  --brand-c: 0.15; }
+[data-theme='rose']   { --brand-h: 15;  --brand-c: 0.19; }
+[data-theme='slate']  { --brand-h: 255; --brand-c: 0.035; }
+
+/* ── Sáng ─────────────────────────────────────────────── */
+/* Mặc định khi chưa có data-theme (specificity 0 để theme luôn thắng). */
+:where(:root) {
+  --brand-h: 275;
+  --brand-c: 0.19;
+}
+
+:root {
+  --background: oklch(0.985 0.004 var(--brand-h));
+  --foreground: oklch(0.21 0.02 var(--brand-h));
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+
+  --primary: oklch(0.52 var(--brand-c) var(--brand-h));
+  --primary-foreground: oklch(0.985 0.005 var(--brand-h));
+  --secondary: oklch(0.955 0.012 var(--brand-h));
+  --secondary-foreground: oklch(0.28 0.03 var(--brand-h));
+  --muted: oklch(0.96 0.008 var(--brand-h));
+  --muted-foreground: oklch(0.5 0.02 var(--brand-h));
+  --accent: oklch(0.95 calc(var(--brand-c) * 0.2) var(--brand-h));
+  --accent-foreground: oklch(0.35 calc(var(--brand-c) * 0.6) var(--brand-h));
+  --destructive: oklch(0.577 0.215 27);
+  --border: oklch(0.91 0.01 var(--brand-h));
+  --input: oklch(0.88 0.012 var(--brand-h));
+  --ring: oklch(0.6 var(--brand-c) var(--brand-h));
+
+  --sidebar: oklch(0.97 0.01 var(--brand-h));
+  --sidebar-foreground: oklch(0.3 0.03 var(--brand-h));
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.92 calc(var(--brand-c) * 0.3) var(--brand-h));
+  --sidebar-accent-foreground: oklch(0.25 calc(var(--brand-c) * 0.7) var(--brand-h));
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  --chart-1: oklch(0.6 var(--brand-c) var(--brand-h));
+  --chart-2: oklch(0.65 0.14 160);
+  --chart-3: oklch(0.72 0.15 70);
+  --chart-4: oklch(0.6 0.18 20);
+  --chart-5: oklch(0.55 0.12 230);
+
+  /* Tone nghiệp vụ (StatusBadge, cảnh báo). Tên theo ý nghĩa, không theo màu. */
+  --tone-neutral-bg: oklch(0.95 0.005 var(--brand-h));
+  --tone-neutral-fg: oklch(0.42 0.015 var(--brand-h));
+  --tone-neutral-border: oklch(0.88 0.008 var(--brand-h));
+  --tone-info-bg: oklch(0.95 0.035 240);
+  --tone-info-fg: oklch(0.45 0.13 245);
+  --tone-info-border: oklch(0.86 0.06 240);
+  --tone-warning-bg: oklch(0.96 0.05 80);
+  --tone-warning-fg: oklch(0.48 0.12 60);
+  --tone-warning-border: oklch(0.87 0.09 80);
+  --tone-success-bg: oklch(0.95 0.05 155);
+  --tone-success-fg: oklch(0.45 0.12 155);
+  --tone-success-border: oklch(0.86 0.08 155);
+  --tone-danger-bg: oklch(0.95 0.04 25);
+  --tone-danger-fg: oklch(0.5 0.19 25);
+  --tone-danger-border: oklch(0.86 0.08 25);
+  --tone-purple-bg: oklch(0.95 0.04 305);
+  --tone-purple-fg: oklch(0.47 0.16 305);
+  --tone-purple-border: oklch(0.86 0.07 305);
+  --tone-strong-bg: oklch(0.35 0.02 var(--brand-h));
+  --tone-strong-fg: oklch(0.97 0.005 var(--brand-h));
+  --tone-strong-border: oklch(0.35 0.02 var(--brand-h));
+
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.05), 0 1px 3px oklch(0 0 0 / 0.04);
+}
+
+/* ── Tối ──────────────────────────────────────────────── */
+.dark {
+  --background: oklch(0.17 0.012 var(--brand-h));
+  --foreground: oklch(0.95 0.006 var(--brand-h));
+  --card: oklch(0.21 0.014 var(--brand-h));
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.22 0.015 var(--brand-h));
+  --popover-foreground: var(--foreground);
+
+  --primary: oklch(0.68 var(--brand-c) var(--brand-h));
+  --primary-foreground: oklch(0.16 0.02 var(--brand-h));
+  --secondary: oklch(0.27 0.015 var(--brand-h));
+  --secondary-foreground: oklch(0.92 0.01 var(--brand-h));
+  --muted: oklch(0.25 0.012 var(--brand-h));
+  --muted-foreground: oklch(0.7 0.015 var(--brand-h));
+  --accent: oklch(0.29 calc(var(--brand-c) * 0.3) var(--brand-h));
+  --accent-foreground: oklch(0.92 0.02 var(--brand-h));
+  --destructive: oklch(0.67 0.19 25);
+  --border: oklch(1 0 0 / 0.1);
+  --input: oklch(1 0 0 / 0.15);
+  --ring: oklch(0.6 var(--brand-c) var(--brand-h));
+
+  --sidebar: oklch(0.2 0.014 var(--brand-h));
+  --sidebar-foreground: oklch(0.85 0.01 var(--brand-h));
+  --sidebar-accent: oklch(0.28 calc(var(--brand-c) * 0.35) var(--brand-h));
+  --sidebar-accent-foreground: oklch(0.96 0.01 var(--brand-h));
+
+  --tone-neutral-bg: oklch(0.28 0.01 var(--brand-h));
+  --tone-neutral-fg: oklch(0.82 0.01 var(--brand-h));
+  --tone-neutral-border: oklch(0.36 0.01 var(--brand-h));
+  --tone-info-bg: oklch(0.3 0.06 245);
+  --tone-info-fg: oklch(0.82 0.09 240);
+  --tone-info-border: oklch(0.4 0.08 245);
+  --tone-warning-bg: oklch(0.32 0.06 70);
+  --tone-warning-fg: oklch(0.86 0.12 80);
+  --tone-warning-border: oklch(0.42 0.08 70);
+  --tone-success-bg: oklch(0.3 0.06 155);
+  --tone-success-fg: oklch(0.83 0.12 155);
+  --tone-success-border: oklch(0.4 0.08 155);
+  --tone-danger-bg: oklch(0.31 0.08 25);
+  --tone-danger-fg: oklch(0.82 0.11 25);
+  --tone-danger-border: oklch(0.42 0.1 25);
+  --tone-purple-bg: oklch(0.3 0.07 305);
+  --tone-purple-fg: oklch(0.83 0.1 305);
+  --tone-purple-border: oklch(0.42 0.09 305);
+  --tone-strong-bg: oklch(0.85 0.01 var(--brand-h));
+  --tone-strong-fg: oklch(0.2 0.01 var(--brand-h));
+  --tone-strong-border: oklch(0.85 0.01 var(--brand-h));
+
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.4);
+}

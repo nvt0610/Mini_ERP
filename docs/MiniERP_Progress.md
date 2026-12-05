@@ -1,7 +1,7 @@
 # Mini ERP – Tiến độ dự án
 
 > Bản tóm tắt cho người/AI mới vào dự án: đang ở đâu, còn gì, đích cuối là gì. Cập nhật: 2026-12-05.
-> Đọc tiếp: [MiniERP_Overview.md](MiniERP_Overview.md) (tài liệu chính) · [MiniERP_Schema.md](MiniERP_Schema.md) · [MiniERP_Roles.md](MiniERP_Roles.md) · [todo/todo.md](todo/todo.md) (việc còn lại) · [MiniERP_Frontend_Pages.md](MiniERP_Frontend_Pages.md) (danh sách trang FE).
+> Đọc tiếp: [MiniERP_Overview.md](MiniERP_Overview.md) (tài liệu chính) · [MiniERP_Schema.md](MiniERP_Schema.md) · [MiniERP_Roles.md](MiniERP_Roles.md) · [todo/todo.md](todo/todo.md) (việc còn lại) · [MiniERP_Frontend_Pages.md](MiniERP_Frontend_Pages.md) (danh sách trang FE) · [todo/frontend-todo.md](todo/frontend-todo.md) (checklist FE theo phase).
 
 ## 1. Mục tiêu cuối cùng
 
@@ -29,7 +29,7 @@ Một hệ thống **Mini ERP kho + mua bán** chạy thật trên mạng, làm 
 | 11 | Chất lượng: unit + e2e, Swagger đầy đủ, CI GitHub Actions | ✅ Xong |
 | 12 | Vận hành: Docker Compose, log có request id, graceful shutdown, kiểm tra env, seed demo | ✅ Xong |
 | 13 | **Deploy** backend lên server thật | ⏳ Chờ chọn nơi chạy (VPS / Render / Fly.io…) + tài khoản |
-| 14 | **Frontend** (React 19 + Vite) | ⏳ Mới có khung Vite mặc định, chưa làm màn hình |
+| 14 | **Frontend** (React 19 + Vite) | 🔄 Phase 1 (MVP skeleton) code xong: theme, layout, auth, 27 trang gọi API thật; còn chạy Playwright → Phase 2 hoàn thiện trang |
 | 15 | Dashboard Power BI trên các view `v_*` | ⏸ Tuỳ chọn, backend đã sẵn sàng |
 
 ## 3. Tiến độ hiện tại
@@ -63,7 +63,7 @@ Mốc commit chính (mới nhất ở trên):
 ## 4. Bước tiếp theo (theo thứ tự)
 
 1. **Deploy backend.** User chọn nơi chạy, sau đó: Postgres + Redis, biến môi trường production, `seed:prod` + `seed:demo:prod` + `seed:demo-docs:prod`, HTTPS. Chi tiết xem `todo/todo.md`.
-2. **Frontend.** 27 trang theo [MiniERP_Frontend_Pages.md](MiniERP_Frontend_Pages.md) (route, quyền, API, tình huống, thứ tự làm). API phục vụ FE đã có (chỉ còn dashboard tuỳ chọn).
+2. **Frontend.** Làm theo [todo/frontend-todo.md](todo/frontend-todo.md): Phase 1 MVP skeleton (theme, layout, auth, 27 trang gọi API thật) → Phase 2 hoàn thiện trang → Phase 3 e2e + deploy. 27 trang theo [MiniERP_Frontend_Pages.md](MiniERP_Frontend_Pages.md) (route, quyền, API, tình huống, thứ tự làm). API phục vụ FE đã có (chỉ còn dashboard tuỳ chọn).
 3. **Deploy frontend**, đặt `CORS_ORIGIN`, cập nhật README với link demo + tài khoản demo.
 4. (Tuỳ chọn) Dashboard Power BI, cache báo cáo khi có số đo chậm, đa công ty (`company_id`).
 

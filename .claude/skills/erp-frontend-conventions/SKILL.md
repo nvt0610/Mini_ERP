@@ -5,7 +5,7 @@ description: Quy ước code frontend Mini ERP (React 19 + Vite + TypeScript, th
 
 # Frontend Conventions (Mini ERP)
 
-> Đọc trước: `docs/MiniERP_Frontend_Pages.md` (danh sách trang: route, quyền, API, tình huống — làm trang nào thì bám mục đó), `docs/MiniERP_Overview.md` (nghiệp vụ), `docs/MiniERP_Roles.md` (ma trận quyền — nguồn sự thật cho ẩn/hiện), `docs/todo/todo.md`.
+> Đọc trước: `docs/MiniERP_Frontend_Pages.md` (danh sách trang: route, quyền, API, tình huống — làm trang nào thì bám mục đó), `docs/MiniERP_Overview.md` (nghiệp vụ), `docs/MiniERP_Roles.md` (ma trận quyền — nguồn sự thật cho ẩn/hiện), `docs/todo/todo.md`, **`docs/todo/frontend-todo.md`** (checklist FE theo phase, hệ thống theme, layout, bảng DTO/endpoint).
 > Màn chứng từ (PO/PR/PINV/SO/DN/SINV/PE/STE) xem thêm skill `erp-document-ui`.
 > Skill chung đi kèm: `shadcn`, `tanstack-query-expert`, `frontend-architecture`, `frontend-data-contracts`, `zod-validation-expert`, `react-ui-patterns`, `vitest-skill`, `playwright-skill`. Khi skill chung mâu thuẫn với file này → **file này thắng**.
 
@@ -28,7 +28,8 @@ Không thêm Redux/Zustand: server state ở TanStack Query, state UI ở compon
 
 ```
 frontend/src/
-  app/            # router.tsx, providers.tsx (QueryClient, Auth, Toaster), layout/
+  styles/         # tokens.css, themes.css, tailwind.css, print.css — mọi màu/kích thước là CSS variable
+  app/            # router.tsx, providers.tsx (QueryClient, Auth, Theme, Toaster), nav.ts, layout/, theme/
   api/
     schema.d.ts   # SINH TỰ ĐỘNG — không sửa tay
     client.ts     # openapi-fetch + middleware auth/refresh/lỗi — chỗ DUY NHẤT gọi mạng
@@ -53,8 +54,10 @@ Mỗi DocType: `api.ts` (query/mutation hooks + query keys) · `List.tsx` · `Fo
 
 ## 3. API client
 
-- Sinh type: `npx openapi-typescript http://localhost:3000/api/docs-json -o src/api/schema.d.ts` (script `npm run gen:api`). **Backend đổi DTO/route → chạy lại gen:api** rồi để `tsc` báo chỗ hỏng.
-- Base URL: `import.meta.env.VITE_API_URL` (mặc định `http://localhost:3000/api`). Backend đã CORS cho `http://localhost:5173`.
+- Sinh type: **backend** `npm run openapi:dump` (ghi `frontend/openapi.json`, không cần chạy server) → **frontend** `npm run gen:api` (ghi `src/api/schema.d.ts`). Backend đổi DTO/route → chạy cả hai rồi để `tsc` báo chỗ hỏng; CI fail nếu 2 file này lệch.
+- Gốc API: `VITE_API_ORIGIN` (trống = cùng origin; dev dùng Vite proxy `/api` → `:3000`). Path trong schema đã có tiền tố `/api`.
+- Hook CRUD: `resource()` ở `api/resource.ts` (`useList/useOne/useCreate/useUpdate/useRemove/useAction/useConnections`); khai báo từng resource trong `modules/<x>/api.ts`. Invalidate liên quan ở `api/invalidation.ts`.
+- Màn chứng từ: một `IDocConfig` (`components/erp/doc/types.ts`) → `DocList` + `DocDetail`; danh mục: `IMasterConfig` → `MasterCrudPage`.
 - Component **không** gọi `fetch` trực tiếp; luôn qua hook trong `modules/<x>/api.ts` → `client.ts`.
 - Danh sách trả `{ data, total, page, page_size }`; query `page` (từ 1), `page_size` ≤ **100**, `q` tìm kiếm. Dropdown chọn master dùng tìm kiếm `q` + debounce, không tải hết.
 - Query key: `[doctype, 'list', params]`, `[doctype, 'detail', id]`. Sau mutation submit/cancel/close/tạo-từ → invalidate cả doctype đó **và** doctype nguồn/đích (vd. submit PR → invalidate `purchase-orders`, `stock-balance`).
@@ -102,7 +105,8 @@ Message backend đã là tiếng Việt → hiện thẳng, không dịch.
 - Giá trị enum/status giữ nguyên chữ ERPNext khi gửi/lọc (`"To Bill"`, `"Material Receipt"`); hiển thị qua bảng nhãn tiếng Việt trong `lib/labels.ts`, không đổi giá trị.
 - Toàn bộ UI tiếng Việt. Mỗi trang: tiêu đề, breadcrumb, trạng thái loading (skeleton bảng), rỗng, lỗi (theo `react-ui-patterns`).
 - Bảng danh sách: filter nằm trên URL search params (F5 / chia sẻ link giữ nguyên bộ lọc).
-- Màu theo token shadcn; status dùng `StatusBadge` (xem `erp-document-ui`), không tự chọn màu Tailwind thô.
+- Màu theo token (`styles/tokens.css`, `themes.css` — `frontend-todo.md` mục 1): component chỉ dùng token (`bg-primary`, `text-tone-danger-fg`), **không** màu Tailwind thô (`bg-blue-500`), không `style={{}}` màu cứng. Status dùng `StatusBadge` (tone lấy từ `lib/labels.ts`). Đổi màu = sửa `themes.css`.
+- Menu, breadcrumb, quyền route lấy từ một nguồn `app/nav.ts`.
 
 ## 9. Test
 

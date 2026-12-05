@@ -31,7 +31,8 @@
     "db:bi-user": "ts-node prisma/bi-readonly-user.ts",
     "db:bi-user:prod": "node dist-seed/prisma/bi-readonly-user.js",
     "seed:demo-docs": "ts-node prisma/seed-demo-docs.ts",
-    "seed:demo-docs:prod": "node dist-seed/prisma/seed-demo-docs.js"
+    "seed:demo-docs:prod": "node dist-seed/prisma/seed-demo-docs.js",
+    "openapi:dump": "nest build && node scripts/openapi-dump.js ../frontend/openapi.json"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
