@@ -1,3 +1,10 @@
+import type { AuthUser } from '../../common/auth/auth-user';
+import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { DocumentConnectionsService } from '../../common/document/connections.service';
+import {
+  ApiConnections,
+  ConnectionsView,
+} from '../../common/document/connections.view';
 import {
   Body,
   Controller,
@@ -56,7 +63,10 @@ const forbidden = ApiForbiddenResponse({
 @Controller('payment-entries')
 @Roles(Role.SALES, Role.PURCHASE)
 export class PaymentEntryController {
-  constructor(private readonly s: PaymentEntryService) {}
+  constructor(
+    private readonly s: PaymentEntryService,
+    private readonly links: DocumentConnectionsService,
+  ) {}
 
   @Get()
   @ApiList(PaymentEntryView, 'Payment Entry (chỉ loại phiếu mình có quyền)')
@@ -70,6 +80,17 @@ export class PaymentEntryController {
   @forbidden
   get(@Param('id', ParseUUIDPipe) id: string): Promise<PaymentEntryRow> {
     return this.s.get(id);
+  }
+
+  @Get(':id/connections')
+  @ApiConnections('Payment Entry')
+  @forbidden
+  async connections(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ConnectionsView> {
+    await this.s.get(id); // 404 / 403 theo loại phiếu như GET :id
+    return this.links.paymentEntry(id, user);
   }
 
   @Post()

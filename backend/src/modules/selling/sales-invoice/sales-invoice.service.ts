@@ -1,3 +1,4 @@
+import { docWhere } from '../../../common/dto/doc-list-query.dto';
 import {
   BadRequestException,
   ConflictException,
@@ -23,7 +24,7 @@ import {
   invoiceStatus,
   lineAmount,
 } from '../../../common/document/status';
-import { contains, pageArgs } from '../../../common/dto/list-query.dto';
+import { pageArgs } from '../../../common/dto/list-query.dto';
 import { Paginated } from '../../../common/dto/pagination-query.dto';
 import {
   InvoiceDoctype,
@@ -32,7 +33,7 @@ import {
 } from '../../../common/erp-enums';
 import { businessToday } from '../../../common/time';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { SellingListQueryDto, SalesInvoiceDto } from '../selling.dto';
+import { SalesInvoiceListQueryDto, SalesInvoiceDto } from '../selling.dto';
 import {
   sinvInclude,
   SalesInvoiceRow,
@@ -54,12 +55,33 @@ const LABEL = 'Sales Invoice';
 export class SalesInvoiceService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(q: SellingListQueryDto): Promise<Paginated<SalesInvoiceRow>> {
+  async list(q: SalesInvoiceListQueryDto): Promise<Paginated<SalesInvoiceRow>> {
     const where: Prisma.SalesInvoiceWhereInput = {
-      ...(q.q ? { name: contains(q.q) } : {}),
+      ...docWhere(q),
       ...(q.customer_id ? { customer_id: q.customer_id } : {}),
-      ...(q.docstatus !== undefined ? { docstatus: q.docstatus } : {}),
-      ...(q.status ? { status: q.status } : {}),
+      ...(q.outstanding ? { docstatus: 1, outstanding_amount: { gt: 0 } } : {}),
+      AND: [
+        ...(q.sales_order_id
+          ? [
+              {
+                items: {
+                  some: { sales_order_item: { parent_id: q.sales_order_id } },
+                },
+              },
+            ]
+          : []),
+        ...(q.delivery_note_id
+          ? [
+              {
+                items: {
+                  some: {
+                    delivery_note_item: { parent_id: q.delivery_note_id },
+                  },
+                },
+              },
+            ]
+          : []),
+      ],
     };
     const [data, total] = await Promise.all([
       this.prisma.salesInvoice.findMany({

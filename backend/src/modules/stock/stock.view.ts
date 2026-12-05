@@ -61,6 +61,10 @@ export class BinView {
   valuation_rate!: string;
   /** Giá trị tồn @example "312500" */
   stock_value!: string;
+  /** Mức tồn tối thiểu của item (0 = không theo dõi) @example "10" */
+  min_qty!: string;
+  /** true khi min_qty > 0 và tồn < min_qty */
+  below_min_qty!: boolean;
   updated_at!: Date;
 }
 

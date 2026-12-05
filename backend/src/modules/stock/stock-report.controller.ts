@@ -48,6 +48,21 @@ export class StockBalanceQueryDto extends StockFilterDto {
   )
   @IsBoolean()
   in_stock?: boolean;
+
+  /** true = chỉ dòng tồn dưới mức tối thiểu (item.min_qty > 0 và tồn < min_qty) */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(
+    ({ value }: { value: unknown }) => value === 'true' || value === true,
+  )
+  @IsBoolean()
+  below_min?: boolean;
+
+  /** Một dòng Bin cụ thể (ref_id của thông báo STOCK_LOW) */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  bin_id?: string;
 }
 
 export class StockLedgerQueryDto extends StockFilterDto {
@@ -82,6 +97,11 @@ const refs = {
   warehouse: { select: { name: true } },
 } as const;
 
+const balanceRefs = {
+  item: { select: { item_code: true, item_name: true, min_qty: true } },
+  warehouse: { select: { name: true } },
+} as const;
+
 /** Báo cáo kho đọc thẳng Bin / SLE (Overview 5.9). */
 @ApiCrudController('Stock Report')
 @Controller('stock')
@@ -92,7 +112,17 @@ export class StockReportController {
   @Get('balance')
   @ApiList(BinView, 'tồn kho theo item × kho (Stock Balance)')
   async balance(@Query() q: StockBalanceQueryDto): Promise<Paginated<unknown>> {
+    // Prisma không so sánh cột của 2 bảng → lấy id Bin dưới mức bằng SQL (cùng định nghĩa v_stock_balance).
+    const lowIds = q.below_min
+      ? (
+          await this.prisma.$queryRaw<{ id: string }[]>`
+            SELECT b.id FROM "bin" b JOIN "item" it ON it.id = b.item_id
+            WHERE it.min_qty > 0 AND b.actual_qty < it.min_qty`
+        ).map((r) => r.id)
+      : undefined;
     const where: Prisma.BinWhereInput = {
+      ...(q.bin_id ? { id: q.bin_id } : {}),
+      ...(lowIds ? { AND: [{ id: { in: lowIds } }] } : {}),
       ...(q.item_id ? { item_id: q.item_id } : {}),
       ...(q.warehouse_id ? { warehouse_id: q.warehouse_id } : {}),
       ...(q.in_stock ? { actual_qty: { gt: 0 } } : {}),
@@ -107,7 +137,7 @@ export class StockReportController {
     const [data, total] = await Promise.all([
       this.prisma.bin.findMany({
         where,
-        include: refs,
+        include: balanceRefs,
         orderBy: [
           { item: { item_code: 'asc' } },
           { warehouse: { name: 'asc' } },
@@ -116,7 +146,17 @@ export class StockReportController {
       }),
       this.prisma.bin.count({ where }),
     ]);
-    return { data, total, page: q.page, page_size: q.page_size };
+    return {
+      data: data.map(({ item, ...b }) => ({
+        ...b,
+        item: { item_code: item.item_code, item_name: item.item_name },
+        min_qty: item.min_qty,
+        below_min_qty: item.min_qty.gt(0) && b.actual_qty.lt(item.min_qty),
+      })),
+      total,
+      page: q.page,
+      page_size: q.page_size,
+    };
   }
 
   // Stock Ledger — chỉ ADMIN, STOCK. Không hiện SLE đã huỷ (gốc + đảo ngược).

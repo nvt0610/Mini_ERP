@@ -5,11 +5,7 @@
 
 ## Còn lại
 
-- [ ] **API cho FE** (skill `erp-api-for-frontend`) — làm trước khi làm màn chứng từ
-  - Liên kết chứng từ: `GET /<doc>/:id/connections` + tên chứng từ nguồn trên dòng hàng
-  - `stock/balance`: trả `min_qty`, `below_min_qty`, lọc `below_min=true`
-  - Filter danh sách chứng từ: `from_date`/`to_date`, `status` nhiều giá trị, lọc theo chứng từ nguồn, `outstanding=true` cho hoá đơn
-  - (Tuỳ chọn) `GET /reports/dashboard`
+- [ ] (Tuỳ chọn) `GET /reports/dashboard` — gộp số liệu trang chủ FE trong 1 lần gọi (skill `erp-api-for-frontend` mục 5); chưa có thì FE gọi song song
 - [ ] **Frontend** — đặc tả trang: `docs/MiniERP_Frontend_Pages.md` (skill `erp-frontend-conventions`, `erp-document-ui`) — React 19 + Vite, shadcn/ui, TanStack Query, RHF + Zod, openapi-fetch
   1. Khung + đăng nhập + layout theo role · 2. Master data · 3. Chứng từ mua → bán · 4. Thu/chi, công nợ · 5. Tồn kho, sổ kho, báo cáo · 6. Dashboard, quản trị user
 - [ ] **Deploy** — **cần user chọn** nơi chạy (VPS tự quản / Render / Fly.io…) + tài khoản.
@@ -32,4 +28,5 @@
 | Vận hành | User DB chỉ đọc cho BI, log pino + request id, `prisma.config.ts`, CI tách 3 job | `50bd48b` |
 | Bảo mật | Thu hồi access token ngay (khoá user, đổi mật khẩu → `token_version`; role đọc từ DB mỗi request) | `37b4611` |
 | Dữ liệu | Kiểm tra toàn vẹn (`GET /api/reports/integrity`, job 01:00 báo ADMIN), seed chứng từ demo qua service thật (`seed:demo-docs`) | `37b4611` |
+| API cho FE | Filter danh sách chứng từ (ngày, nhiều status, chứng từ nguồn, `outstanding`), `GET /<doc>/:id/connections`, tên chứng từ nguồn trên dòng, tồn thấp trên `stock/balance` | (commit này) |
 | Tài liệu | Gộp docs: Overview viết lại làm tài liệu chính, bỏ `docs/archive` | `37b4611` |

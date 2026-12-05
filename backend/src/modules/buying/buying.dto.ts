@@ -1,19 +1,25 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
-  IsBoolean,
   IsDateString,
-  IsIn,
   IsOptional,
-  IsString,
   IsUUID,
-  MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import {
+  BoolFilter,
+  DocListQueryDto,
+  StatusFilter,
+} from '../../common/dto/doc-list-query.dto';
+import {
+  InvoiceStatus,
+  PurchaseOrderStatus,
+  StockDocStatus,
+  values,
+} from '../../common/erp-enums';
 import { IsMoney, IsQty } from '../../common/validation/decimal';
 
 class LineBase {
@@ -139,41 +145,48 @@ export class MakeReturnDto {
   items?: ReturnItemDto[];
 }
 
-export class BuyingListQueryDto extends PaginationQueryDto {
-  /** Tìm theo số chứng từ */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  q?: string;
-
+class BuyingListBase extends DocListQueryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()
   supplier_id?: string;
+}
 
-  @ApiPropertyOptional({
-    enum: [0, 1, 2],
-    description: '0 Draft · 1 Submitted · 2 Cancelled',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsIn([0, 1, 2])
-  docstatus?: number;
+export class PurchaseOrderListQueryDto extends BuyingListBase {
+  @StatusFilter(values(PurchaseOrderStatus))
+  status?: string[];
+}
 
-  /** Lọc theo status (chữ ERPNext, vd. "To Bill") */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(40)
-  status?: string;
+export class PurchaseReceiptListQueryDto extends BuyingListBase {
+  @StatusFilter(values(StockDocStatus))
+  status?: string[];
 
-  /** Chỉ Purchase Receipt: true = phiếu trả hàng */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    value === 'true' ? true : value === 'false' ? false : value,
-  )
-  @IsBoolean()
+  @BoolFilter('true = chỉ phiếu trả hàng, false = chỉ phiếu nhập')
   is_return?: boolean;
+
+  /** Phiếu nhập (và phiếu trả) có dòng lấy từ Purchase Order này */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  purchase_order_id?: string;
+}
+
+export class PurchaseInvoiceListQueryDto extends BuyingListBase {
+  @StatusFilter(values(InvoiceStatus))
+  status?: string[];
+
+  /** Hoá đơn có dòng lấy từ Purchase Order này */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  purchase_order_id?: string;
+
+  /** Hoá đơn có dòng lấy từ Purchase Receipt này */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  purchase_receipt_id?: string;
+
+  @BoolFilter('true = chỉ hoá đơn đã submit còn nợ (outstanding_amount > 0)')
+  outstanding?: boolean;
 }

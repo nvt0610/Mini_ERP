@@ -1,3 +1,10 @@
+import type { AuthUser } from '../../common/auth/auth-user';
+import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { DocumentConnectionsService } from '../../common/document/connections.service';
+import {
+  ApiConnections,
+  ConnectionsView,
+} from '../../common/document/connections.view';
 import {
   Body,
   Controller,
@@ -26,7 +33,9 @@ import {
 } from '../../common/swagger/crud-docs';
 import { ApiDocAction } from '../../common/swagger/doc-docs';
 import {
-  BuyingListQueryDto,
+  PurchaseOrderListQueryDto,
+  PurchaseReceiptListQueryDto,
+  PurchaseInvoiceListQueryDto,
   MakeReturnDto,
   PurchaseInvoiceDto,
   PurchaseOrderDto,
@@ -60,12 +69,17 @@ const forbidden = ApiForbiddenResponse({
 @Controller('purchase-orders')
 @Roles(Role.PURCHASE, Role.STOCK)
 export class PurchaseOrderController {
-  constructor(private readonly s: PurchaseOrderService) {}
+  constructor(
+    private readonly s: PurchaseOrderService,
+    private readonly links: DocumentConnectionsService,
+  ) {}
 
   @Get()
   @ApiList(PurchaseOrderView, 'Purchase Order (ADMIN, PURCHASE, STOCK)')
   @forbidden
-  list(@Query() q: BuyingListQueryDto): Promise<Paginated<PurchaseOrderRow>> {
+  list(
+    @Query() q: PurchaseOrderListQueryDto,
+  ): Promise<Paginated<PurchaseOrderRow>> {
     return this.s.list(q);
   }
 
@@ -74,6 +88,16 @@ export class PurchaseOrderController {
   @forbidden
   get(@Param('id', ParseUUIDPipe) id: string): Promise<PurchaseOrderRow> {
     return this.s.get(id);
+  }
+
+  @Get(':id/connections')
+  @ApiConnections('Purchase Order')
+  @forbidden
+  async connections(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ConnectionsView> {
+    return this.links.purchaseOrder(id, user);
   }
 
   @Post()
@@ -163,12 +187,17 @@ export class PurchaseOrderController {
 @Controller('purchase-receipts')
 @Roles(Role.PURCHASE, Role.STOCK)
 export class PurchaseReceiptController {
-  constructor(private readonly s: PurchaseReceiptService) {}
+  constructor(
+    private readonly s: PurchaseReceiptService,
+    private readonly links: DocumentConnectionsService,
+  ) {}
 
   @Get()
   @ApiList(PurchaseReceiptView, 'Purchase Receipt (ADMIN, PURCHASE, STOCK)')
   @forbidden
-  list(@Query() q: BuyingListQueryDto): Promise<Paginated<PurchaseReceiptRow>> {
+  list(
+    @Query() q: PurchaseReceiptListQueryDto,
+  ): Promise<Paginated<PurchaseReceiptRow>> {
     return this.s.list(q);
   }
 
@@ -177,6 +206,16 @@ export class PurchaseReceiptController {
   @forbidden
   get(@Param('id', ParseUUIDPipe) id: string): Promise<PurchaseReceiptRow> {
     return this.s.get(id);
+  }
+
+  @Get(':id/connections')
+  @ApiConnections('Purchase Receipt')
+  @forbidden
+  async connections(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ConnectionsView> {
+    return this.links.purchaseReceipt(id, user);
   }
 
   @Post()
@@ -271,12 +310,17 @@ export class PurchaseReceiptController {
 @Controller('purchase-invoices')
 @Roles(Role.PURCHASE)
 export class PurchaseInvoiceController {
-  constructor(private readonly s: PurchaseInvoiceService) {}
+  constructor(
+    private readonly s: PurchaseInvoiceService,
+    private readonly links: DocumentConnectionsService,
+  ) {}
 
   @Get()
   @ApiList(PurchaseInvoiceView, `Purchase Invoice (${W})`)
   @forbidden
-  list(@Query() q: BuyingListQueryDto): Promise<Paginated<PurchaseInvoiceRow>> {
+  list(
+    @Query() q: PurchaseInvoiceListQueryDto,
+  ): Promise<Paginated<PurchaseInvoiceRow>> {
     return this.s.list(q);
   }
 
@@ -285,6 +329,16 @@ export class PurchaseInvoiceController {
   @forbidden
   get(@Param('id', ParseUUIDPipe) id: string): Promise<PurchaseInvoiceRow> {
     return this.s.get(id);
+  }
+
+  @Get(':id/connections')
+  @ApiConnections('Purchase Invoice')
+  @forbidden
+  async connections(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ConnectionsView> {
+    return this.links.purchaseInvoice(id, user);
   }
 
   @Post()

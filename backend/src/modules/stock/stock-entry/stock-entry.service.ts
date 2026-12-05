@@ -1,3 +1,4 @@
+import { docWhere } from '../../../common/dto/doc-list-query.dto';
 import {
   BadRequestException,
   Injectable,
@@ -12,7 +13,7 @@ import {
   nextDocName,
 } from '../../../common/document/document';
 import { StockEntryType, StockVoucherType } from '../../../common/erp-enums';
-import { contains, pageArgs } from '../../../common/dto/list-query.dto';
+import { pageArgs } from '../../../common/dto/list-query.dto';
 import { Paginated } from '../../../common/dto/pagination-query.dto';
 import { businessToday } from '../../../common/time';
 import { JobsService } from '../../../common/jobs/jobs.service';
@@ -59,8 +60,7 @@ export class StockEntryService {
 
   async list(q: StockEntryListQueryDto): Promise<Paginated<StockEntryRow>> {
     const where: Prisma.StockEntryWhereInput = {
-      ...(q.q ? { name: contains(q.q) } : {}),
-      ...(q.docstatus !== undefined ? { docstatus: q.docstatus } : {}),
+      ...docWhere(q),
       ...(q.stock_entry_type ? { stock_entry_type: q.stock_entry_type } : {}),
     };
     const [data, total] = await Promise.all([

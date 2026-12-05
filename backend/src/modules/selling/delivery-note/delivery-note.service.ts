@@ -1,3 +1,4 @@
+import { docWhere } from '../../../common/dto/doc-list-query.dto';
 import {
   BadRequestException,
   ConflictException,
@@ -19,7 +20,7 @@ import {
   sumBy,
 } from '../../../common/document/masters';
 import { grandTotal, lineAmount } from '../../../common/document/status';
-import { contains, pageArgs } from '../../../common/dto/list-query.dto';
+import { pageArgs } from '../../../common/dto/list-query.dto';
 import { Paginated } from '../../../common/dto/pagination-query.dto';
 import {
   SalesOrderStatus,
@@ -32,7 +33,7 @@ import { STOCK_CHECK_LOW } from '../../notification/stock-alert.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SleInput, StockLedgerService } from '../../stock/stock-ledger.service';
 import {
-  SellingListQueryDto,
+  DeliveryNoteListQueryDto,
   MakeSalesReturnDto,
   DeliveryNoteDto,
 } from '../selling.dto';
@@ -61,12 +62,17 @@ export class DeliveryNoteService {
     private readonly jobs: JobsService,
   ) {}
 
-  async list(q: SellingListQueryDto): Promise<Paginated<DeliveryNoteRow>> {
+  async list(q: DeliveryNoteListQueryDto): Promise<Paginated<DeliveryNoteRow>> {
     const where: Prisma.DeliveryNoteWhereInput = {
-      ...(q.q ? { name: contains(q.q) } : {}),
+      ...docWhere(q),
       ...(q.customer_id ? { customer_id: q.customer_id } : {}),
-      ...(q.docstatus !== undefined ? { docstatus: q.docstatus } : {}),
-      ...(q.status ? { status: q.status } : {}),
+      ...(q.sales_order_id
+        ? {
+            items: {
+              some: { sales_order_item: { parent_id: q.sales_order_id } },
+            },
+          }
+        : {}),
       ...(q.is_return !== undefined ? { is_return: q.is_return } : {}),
     };
     const [data, total] = await Promise.all([

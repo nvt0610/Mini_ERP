@@ -94,18 +94,33 @@ export const poInclude = {
   },
 } satisfies Prisma.PurchaseOrderInclude;
 
+const sourceRef = {
+  select: { parent: { select: { id: true, name: true } } },
+} as const;
+
 export const prInclude = {
   supplier: supplierRef,
   return_against_doc: { select: { name: true } },
   items: {
     orderBy: { idx: 'asc' },
-    include: { item: itemRef, warehouse: whRef },
+    include: {
+      item: itemRef,
+      warehouse: whRef,
+      purchase_order_item: sourceRef,
+    },
   },
 } satisfies Prisma.PurchaseReceiptInclude;
 
 export const pinvInclude = {
   supplier: supplierRef,
-  items: { orderBy: { idx: 'asc' }, include: { item: itemRef } },
+  items: {
+    orderBy: { idx: 'asc' },
+    include: {
+      item: itemRef,
+      purchase_order_item: sourceRef,
+      purchase_receipt_item: sourceRef,
+    },
+  },
 } satisfies Prisma.PurchaseInvoiceInclude;
 
 export type PurchaseOrderRow = Prisma.PurchaseOrderGetPayload<{

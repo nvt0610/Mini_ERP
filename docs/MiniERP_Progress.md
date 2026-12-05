@@ -40,8 +40,8 @@ Một hệ thống **Mini ERP kho + mua bán** chạy thật trên mạng, làm 
 |---|---|
 | Module | auth, master, stock, buying, selling, payment, notification, report |
 | DB | 29 bảng, 6 view báo cáo, 5 migration |
-| API | 123 endpoint, đủ trên Swagger `/api/docs` |
-| Test | 60 unit + 166 e2e trên Postgres thật (+2 test Redis chạy trong CI) |
+| API | 130 endpoint, đủ trên Swagger `/api/docs` (gồm API phục vụ FE: filter, connections, tồn thấp) |
+| Test | 60 unit + 181 e2e trên Postgres thật (+2 test Redis chạy trong CI) |
 | CI | 3 job song song (check · e2e · frontend), xanh ở commit `37b4611` |
 | Thời gian | Bắt đầu 2026-11-26, backend hoàn thành 2026-12-05 |
 
@@ -63,7 +63,7 @@ Mốc commit chính (mới nhất ở trên):
 ## 4. Bước tiếp theo (theo thứ tự)
 
 1. **Deploy backend.** User chọn nơi chạy, sau đó: Postgres + Redis, biến môi trường production, `seed:prod` + `seed:demo:prod` + `seed:demo-docs:prod`, HTTPS. Chi tiết xem `todo/todo.md`.
-2. **Frontend.** 27 trang theo [MiniERP_Frontend_Pages.md](MiniERP_Frontend_Pages.md) (route, quyền, API, tình huống, thứ tự làm). Trước màn chứng từ cần bổ sung "API cho FE" trong `todo/todo.md`.
+2. **Frontend.** 27 trang theo [MiniERP_Frontend_Pages.md](MiniERP_Frontend_Pages.md) (route, quyền, API, tình huống, thứ tự làm). API phục vụ FE đã có (chỉ còn dashboard tuỳ chọn).
 3. **Deploy frontend**, đặt `CORS_ORIGIN`, cập nhật README với link demo + tài khoản demo.
 4. (Tuỳ chọn) Dashboard Power BI, cache báo cáo khi có số đo chậm, đa công ty (`company_id`).
 

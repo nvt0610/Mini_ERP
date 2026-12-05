@@ -1,19 +1,25 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
-  IsBoolean,
   IsDateString,
-  IsIn,
   IsOptional,
-  IsString,
   IsUUID,
-  MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import {
+  BoolFilter,
+  DocListQueryDto,
+  StatusFilter,
+} from '../../common/dto/doc-list-query.dto';
+import {
+  InvoiceStatus,
+  SalesOrderStatus,
+  StockDocStatus,
+  values,
+} from '../../common/erp-enums';
 import { IsMoney, IsQty } from '../../common/validation/decimal';
 
 class LineBase {
@@ -139,41 +145,48 @@ export class MakeSalesReturnDto {
   items?: SalesReturnItemDto[];
 }
 
-export class SellingListQueryDto extends PaginationQueryDto {
-  /** Tìm theo số chứng từ */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  q?: string;
-
+class SellingListBase extends DocListQueryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()
   customer_id?: string;
+}
 
-  @ApiPropertyOptional({
-    enum: [0, 1, 2],
-    description: '0 Draft · 1 Submitted · 2 Cancelled',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsIn([0, 1, 2])
-  docstatus?: number;
+export class SalesOrderListQueryDto extends SellingListBase {
+  @StatusFilter(values(SalesOrderStatus))
+  status?: string[];
+}
 
-  /** Lọc theo status (chữ ERPNext, vd. "To Bill") */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(40)
-  status?: string;
+export class DeliveryNoteListQueryDto extends SellingListBase {
+  @StatusFilter(values(StockDocStatus))
+  status?: string[];
 
-  /** Chỉ Delivery Note: true = phiếu trả hàng */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    value === 'true' ? true : value === 'false' ? false : value,
-  )
-  @IsBoolean()
+  @BoolFilter('true = chỉ phiếu khách trả hàng, false = chỉ phiếu xuất')
   is_return?: boolean;
+
+  /** Phiếu xuất (và phiếu trả) có dòng lấy từ Sales Order này */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  sales_order_id?: string;
+}
+
+export class SalesInvoiceListQueryDto extends SellingListBase {
+  @StatusFilter(values(InvoiceStatus))
+  status?: string[];
+
+  /** Hoá đơn có dòng lấy từ Sales Order này */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  sales_order_id?: string;
+
+  /** Hoá đơn có dòng lấy từ Delivery Note này */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  delivery_note_id?: string;
+
+  @BoolFilter('true = chỉ hoá đơn đã submit còn nợ (outstanding_amount > 0)')
+  outstanding?: boolean;
 }

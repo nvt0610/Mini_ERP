@@ -6,12 +6,10 @@ import {
   IsArray,
   IsIn,
   IsOptional,
-  IsString,
   IsUUID,
-  MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { DocListQueryDto } from '../../../common/dto/doc-list-query.dto';
 import { StockEntryType, values } from '../../../common/erp-enums';
 import { IsDecimalString, IsQty } from '../../../common/validation/decimal';
 
@@ -66,23 +64,7 @@ export class StockEntryDto {
   items!: StockEntryItemDto[];
 }
 
-export class StockEntryListQueryDto extends PaginationQueryDto {
-  /** Tìm theo số chứng từ (STE-...) */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  q?: string;
-
-  @ApiPropertyOptional({
-    enum: [0, 1, 2],
-    description: '0 Draft · 1 Submitted · 2 Cancelled',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsIn([0, 1, 2])
-  docstatus?: number;
-
+export class StockEntryListQueryDto extends DocListQueryDto {
   @ApiPropertyOptional({
     enum: values(StockEntryType),
     enumName: 'StockEntryType',

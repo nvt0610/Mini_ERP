@@ -1,3 +1,10 @@
+import type { AuthUser } from '../../common/auth/auth-user';
+import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { DocumentConnectionsService } from '../../common/document/connections.service';
+import {
+  ApiConnections,
+  ConnectionsView,
+} from '../../common/document/connections.view';
 import {
   Body,
   Controller,
@@ -26,7 +33,9 @@ import {
 } from '../../common/swagger/crud-docs';
 import { ApiDocAction } from '../../common/swagger/doc-docs';
 import {
-  SellingListQueryDto,
+  SalesOrderListQueryDto,
+  DeliveryNoteListQueryDto,
+  SalesInvoiceListQueryDto,
   MakeSalesReturnDto,
   SalesInvoiceDto,
   SalesOrderDto,
@@ -60,12 +69,15 @@ const forbidden = ApiForbiddenResponse({
 @Controller('sales-orders')
 @Roles(Role.SALES, Role.STOCK)
 export class SalesOrderController {
-  constructor(private readonly s: SalesOrderService) {}
+  constructor(
+    private readonly s: SalesOrderService,
+    private readonly links: DocumentConnectionsService,
+  ) {}
 
   @Get()
   @ApiList(SalesOrderView, 'Sales Order (ADMIN, SALES, STOCK)')
   @forbidden
-  list(@Query() q: SellingListQueryDto): Promise<Paginated<SalesOrderRow>> {
+  list(@Query() q: SalesOrderListQueryDto): Promise<Paginated<SalesOrderRow>> {
     return this.s.list(q);
   }
 
@@ -74,6 +86,16 @@ export class SalesOrderController {
   @forbidden
   get(@Param('id', ParseUUIDPipe) id: string): Promise<SalesOrderRow> {
     return this.s.get(id);
+  }
+
+  @Get(':id/connections')
+  @ApiConnections('Sales Order')
+  @forbidden
+  async connections(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ConnectionsView> {
+    return this.links.salesOrder(id, user);
   }
 
   @Post()
@@ -163,12 +185,17 @@ export class SalesOrderController {
 @Controller('delivery-notes')
 @Roles(Role.SALES, Role.STOCK)
 export class DeliveryNoteController {
-  constructor(private readonly s: DeliveryNoteService) {}
+  constructor(
+    private readonly s: DeliveryNoteService,
+    private readonly links: DocumentConnectionsService,
+  ) {}
 
   @Get()
   @ApiList(DeliveryNoteView, 'Delivery Note (ADMIN, SALES, STOCK)')
   @forbidden
-  list(@Query() q: SellingListQueryDto): Promise<Paginated<DeliveryNoteRow>> {
+  list(
+    @Query() q: DeliveryNoteListQueryDto,
+  ): Promise<Paginated<DeliveryNoteRow>> {
     return this.s.list(q);
   }
 
@@ -177,6 +204,16 @@ export class DeliveryNoteController {
   @forbidden
   get(@Param('id', ParseUUIDPipe) id: string): Promise<DeliveryNoteRow> {
     return this.s.get(id);
+  }
+
+  @Get(':id/connections')
+  @ApiConnections('Delivery Note')
+  @forbidden
+  async connections(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ConnectionsView> {
+    return this.links.deliveryNote(id, user);
   }
 
   @Post()
@@ -271,12 +308,17 @@ export class DeliveryNoteController {
 @Controller('sales-invoices')
 @Roles(Role.SALES)
 export class SalesInvoiceController {
-  constructor(private readonly s: SalesInvoiceService) {}
+  constructor(
+    private readonly s: SalesInvoiceService,
+    private readonly links: DocumentConnectionsService,
+  ) {}
 
   @Get()
   @ApiList(SalesInvoiceView, `Sales Invoice (${W})`)
   @forbidden
-  list(@Query() q: SellingListQueryDto): Promise<Paginated<SalesInvoiceRow>> {
+  list(
+    @Query() q: SalesInvoiceListQueryDto,
+  ): Promise<Paginated<SalesInvoiceRow>> {
     return this.s.list(q);
   }
 
@@ -285,6 +327,16 @@ export class SalesInvoiceController {
   @forbidden
   get(@Param('id', ParseUUIDPipe) id: string): Promise<SalesInvoiceRow> {
     return this.s.get(id);
+  }
+
+  @Get(':id/connections')
+  @ApiConnections('Sales Invoice')
+  @forbidden
+  async connections(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ConnectionsView> {
+    return this.links.salesInvoice(id, user);
   }
 
   @Post()

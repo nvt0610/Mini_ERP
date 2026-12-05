@@ -1,3 +1,4 @@
+import { docWhere } from '../../../common/dto/doc-list-query.dto';
 import {
   BadRequestException,
   ConflictException,
@@ -23,7 +24,7 @@ import {
   invoiceStatus,
   lineAmount,
 } from '../../../common/document/status';
-import { contains, pageArgs } from '../../../common/dto/list-query.dto';
+import { pageArgs } from '../../../common/dto/list-query.dto';
 import { Paginated } from '../../../common/dto/pagination-query.dto';
 import {
   InvoiceDoctype,
@@ -32,7 +33,7 @@ import {
 } from '../../../common/erp-enums';
 import { businessToday } from '../../../common/time';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { BuyingListQueryDto, PurchaseInvoiceDto } from '../buying.dto';
+import { PurchaseInvoiceListQueryDto, PurchaseInvoiceDto } from '../buying.dto';
 import {
   pinvInclude,
   PurchaseInvoiceRow,
@@ -54,12 +55,39 @@ const LABEL = 'Purchase Invoice';
 export class PurchaseInvoiceService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(q: BuyingListQueryDto): Promise<Paginated<PurchaseInvoiceRow>> {
+  async list(
+    q: PurchaseInvoiceListQueryDto,
+  ): Promise<Paginated<PurchaseInvoiceRow>> {
     const where: Prisma.PurchaseInvoiceWhereInput = {
-      ...(q.q ? { name: contains(q.q) } : {}),
+      ...docWhere(q),
       ...(q.supplier_id ? { supplier_id: q.supplier_id } : {}),
-      ...(q.docstatus !== undefined ? { docstatus: q.docstatus } : {}),
-      ...(q.status ? { status: q.status } : {}),
+      ...(q.outstanding ? { docstatus: 1, outstanding_amount: { gt: 0 } } : {}),
+      AND: [
+        ...(q.purchase_order_id
+          ? [
+              {
+                items: {
+                  some: {
+                    purchase_order_item: { parent_id: q.purchase_order_id },
+                  },
+                },
+              },
+            ]
+          : []),
+        ...(q.purchase_receipt_id
+          ? [
+              {
+                items: {
+                  some: {
+                    purchase_receipt_item: {
+                      parent_id: q.purchase_receipt_id,
+                    },
+                  },
+                },
+              },
+            ]
+          : []),
+      ],
     };
     const [data, total] = await Promise.all([
       this.prisma.purchaseInvoice.findMany({

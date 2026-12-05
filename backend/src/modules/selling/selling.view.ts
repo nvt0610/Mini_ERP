@@ -1,3 +1,4 @@
+import { SourceLineRefView } from '../../common/document/connections.view';
 import { ApiProperty } from '@nestjs/swagger';
 import { AuditView } from '../../common/dto/response.dto';
 import {
@@ -78,6 +79,8 @@ export class DeliveryNoteItemView extends LineView {
   warehouse_id!: string;
   warehouse!: NameRef;
   sales_order_item_id!: string | null;
+  /** Sales Order nguồn của dòng (null nếu xuất trực tiếp) */
+  sales_order_item!: SourceLineRefView | null;
   /** Phiếu trả: dòng DN gốc */
   return_against_item_id!: string | null;
   returned_qty!: string;
@@ -102,6 +105,10 @@ export class DeliveryNoteView extends DocView {
 export class SalesInvoiceItemView extends LineView {
   sales_order_item_id!: string | null;
   delivery_note_item_id!: string | null;
+  /** Sales Order nguồn của dòng */
+  sales_order_item!: SourceLineRefView | null;
+  /** Delivery Note nguồn của dòng */
+  delivery_note_item!: SourceLineRefView | null;
 }
 
 export class SalesInvoiceView extends DocView {

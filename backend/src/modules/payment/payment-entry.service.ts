@@ -1,3 +1,4 @@
+import { postingDateWhere } from '../../common/dto/doc-list-query.dto';
 import {
   BadRequestException,
   ConflictException,
@@ -75,6 +76,7 @@ export class PaymentEntryService {
       ...(q.reference_id ? { reference_id: q.reference_id } : {}),
       ...(q.party_id ? { party_id: q.party_id } : {}),
       ...(q.docstatus !== undefined ? { docstatus: q.docstatus } : {}),
+      ...postingDateWhere(q),
     };
     const [rows, total] = await Promise.all([
       this.prisma.paymentEntry.findMany({

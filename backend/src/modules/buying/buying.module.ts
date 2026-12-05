@@ -1,3 +1,4 @@
+import { DocumentConnectionsService } from '../../common/document/connections.service';
 import { Module } from '@nestjs/common';
 import { StockModule } from '../stock/stock.module';
 import {
@@ -21,6 +22,7 @@ import { PurchaseReceiptService } from './purchase-receipt/purchase-receipt.serv
     PurchaseOrderService,
     PurchaseReceiptService,
     PurchaseInvoiceService,
+    DocumentConnectionsService,
   ],
 })
 export class BuyingModule {}

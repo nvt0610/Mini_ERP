@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
-import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { DocListQueryDto } from '../../common/dto/doc-list-query.dto';
 import { InvoiceDoctype, PaymentType, values } from '../../common/erp-enums';
 import { IsMoney, trim } from '../../common/validation/decimal';
 
@@ -42,14 +42,8 @@ export class PaymentEntryDto {
   reference_no?: string;
 }
 
-export class PaymentListQueryDto extends PaginationQueryDto {
-  /** Tìm theo số phiếu (PE-...) hoặc số tham chiếu */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  q?: string;
-
+/** `q` (kế thừa) tìm theo số phiếu (PE-...) hoặc số tham chiếu. */
+export class PaymentListQueryDto extends DocListQueryDto {
   @ApiPropertyOptional({ enum: values(PaymentType), enumName: 'PaymentType' })
   @IsOptional()
   @IsIn(values(PaymentType))
@@ -66,15 +60,6 @@ export class PaymentListQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   party_id?: string;
-
-  @ApiPropertyOptional({
-    enum: [0, 1, 2],
-    description: '0 Draft · 1 Submitted · 2 Cancelled',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsIn([0, 1, 2])
-  docstatus?: number;
 }
 
 export class AgingQueryDto {

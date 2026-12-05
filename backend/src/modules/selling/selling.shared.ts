@@ -94,18 +94,29 @@ export const soInclude = {
   },
 } satisfies Prisma.SalesOrderInclude;
 
+const sourceRef = {
+  select: { parent: { select: { id: true, name: true } } },
+} as const;
+
 export const dnInclude = {
   customer: customerRef,
   return_against_doc: { select: { name: true } },
   items: {
     orderBy: { idx: 'asc' },
-    include: { item: itemRef, warehouse: whRef },
+    include: { item: itemRef, warehouse: whRef, sales_order_item: sourceRef },
   },
 } satisfies Prisma.DeliveryNoteInclude;
 
 export const sinvInclude = {
   customer: customerRef,
-  items: { orderBy: { idx: 'asc' }, include: { item: itemRef } },
+  items: {
+    orderBy: { idx: 'asc' },
+    include: {
+      item: itemRef,
+      sales_order_item: sourceRef,
+      delivery_note_item: sourceRef,
+    },
+  },
 } satisfies Prisma.SalesInvoiceInclude;
 
 export type SalesOrderRow = Prisma.SalesOrderGetPayload<{

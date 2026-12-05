@@ -1,3 +1,4 @@
+import { docWhere } from '../../../common/dto/doc-list-query.dto';
 import {
   BadRequestException,
   ConflictException,
@@ -17,12 +18,12 @@ import {
   loadMasters,
 } from '../../../common/document/masters';
 import { grandTotal, lineAmount } from '../../../common/document/status';
-import { contains, pageArgs } from '../../../common/dto/list-query.dto';
+import { pageArgs } from '../../../common/dto/list-query.dto';
 import { Paginated } from '../../../common/dto/pagination-query.dto';
 import { PurchaseOrderStatus } from '../../../common/erp-enums';
 import { businessToday } from '../../../common/time';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { BuyingListQueryDto, PurchaseOrderDto } from '../buying.dto';
+import { PurchaseOrderListQueryDto, PurchaseOrderDto } from '../buying.dto';
 import {
   poInclude,
   PurchaseOrderRow,
@@ -39,12 +40,12 @@ const LABEL = 'Purchase Order';
 export class PurchaseOrderService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(q: BuyingListQueryDto): Promise<Paginated<PurchaseOrderRow>> {
+  async list(
+    q: PurchaseOrderListQueryDto,
+  ): Promise<Paginated<PurchaseOrderRow>> {
     const where: Prisma.PurchaseOrderWhereInput = {
-      ...(q.q ? { name: contains(q.q) } : {}),
+      ...docWhere(q),
       ...(q.supplier_id ? { supplier_id: q.supplier_id } : {}),
-      ...(q.docstatus !== undefined ? { docstatus: q.docstatus } : {}),
-      ...(q.status ? { status: q.status } : {}),
     };
     const [data, total] = await Promise.all([
       this.prisma.purchaseOrder.findMany({

@@ -1,3 +1,4 @@
+import { SourceLineRefView } from '../../common/document/connections.view';
 import { ApiProperty } from '@nestjs/swagger';
 import { AuditView } from '../../common/dto/response.dto';
 import {
@@ -78,6 +79,8 @@ export class PurchaseReceiptItemView extends LineView {
   warehouse_id!: string;
   warehouse!: NameRef;
   purchase_order_item_id!: string | null;
+  /** Purchase Order nguồn của dòng (null nếu nhập trực tiếp) */
+  purchase_order_item!: SourceLineRefView | null;
   /** Phiếu trả: dòng PR gốc */
   return_against_item_id!: string | null;
   returned_qty!: string;
@@ -102,6 +105,10 @@ export class PurchaseReceiptView extends DocView {
 export class PurchaseInvoiceItemView extends LineView {
   purchase_order_item_id!: string | null;
   purchase_receipt_item_id!: string | null;
+  /** Purchase Order nguồn của dòng */
+  purchase_order_item!: SourceLineRefView | null;
+  /** Purchase Receipt nguồn của dòng */
+  purchase_receipt_item!: SourceLineRefView | null;
 }
 
 export class PurchaseInvoiceView extends DocView {

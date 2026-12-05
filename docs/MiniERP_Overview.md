@@ -68,6 +68,8 @@ Mỗi module: `backend/src/modules/<tên>`, e2e `backend/test/<tên>.e2e-spec.ts
 - Lock theo thứ tự cố định: chứng từ đang thao tác → chứng từ nguồn (PR → PO, PINV → PR → PO) → Bin. Gom mọi lỗi validate rồi trả 400 một lần.
 - "Create from": copy dòng = phần còn lại của dòng nguồn, giữ link dòng nguồn; kiểm tra vượt thật sự diễn ra lúc submit.
 - Status / `per_*` là giá trị dẫn xuất, tính bằng hàm thuần (`status.ts`), có CHECK khớp `docstatus`.
+- **Danh sách chứng từ** (filter chung `DocListQueryDto`): `q` (số chứng từ), `docstatus`, `from_date`/`to_date` (posting_date), `status` một hoặc nhiều giá trị (`?status=Unpaid&status=Overdue` hoặc `?status=Unpaid,Overdue`, sai tập giá trị của loại chứng từ → 400); thêm theo loại: lọc chứng từ nguồn (`purchase_order_id`, `purchase_receipt_id`, `sales_order_id`, `delivery_note_id`), hoá đơn `outstanding=true` (đã submit, còn nợ).
+- **Liên kết** `GET /<doc>/:id/connections` (PO, PR, PINV, SO, DN, SINV, PE): `sources` / `targets` / `returns` / `payments`, suy từ link dòng + `return_against` + `reference_id`; chỉ trả chứng từ user được xem (STOCK xem PO không thấy hoá đơn). Dòng PR/PINV/DN/SINV trả kèm `parent { id, name }` của dòng nguồn.
 
 ### 5.3 Master Data — `/api/item-groups, uoms, warehouses, items, customers, suppliers, modes-of-payment`
 - Đọc: mọi user. Ghi: Item/Item Group/UOM/Warehouse → STOCK; Customer → SALES; Supplier → PURCHASE; Mode of Payment → ADMIN.
@@ -79,7 +81,7 @@ Mỗi module: `backend/src/modules/<tên>`, e2e `backend/test/<tên>.e2e-spec.ts
 - Submit: lock Bin (`SELECT … FOR UPDATE`, thứ tự cố định → không deadlock) → chặn tồn âm (báo rõ item/kho) → Moving Average → ghi SLE → cập nhật Bin.
 - Cancel: đánh `is_cancelled` SLE gốc rồi ghi SLE đảo ngược (partial unique index chống ghi trùng), cùng transaction với `docstatus = 2`.
 - Stock Entry: Receipt (bỏ trống giá → giá mua chuẩn), Issue, Transfer (kho đích nhận đúng giá vừa xuất); Issue/Transfer ghi giá vốn thực tế vào `basic_rate`.
-- Báo cáo: tồn kho (mọi role), sổ kho (ADMIN, STOCK; ẩn bút toán huỷ; lọc theo ngày giờ VN).
+- Báo cáo: tồn kho (mọi role; kèm `min_qty`, `below_min_qty`, lọc `below_min=true`, `bin_id` — id trong thông báo `STOCK_LOW`), sổ kho (ADMIN, STOCK; ẩn bút toán huỷ; lọc theo ngày giờ VN).
 
 ### 5.5 Buying – Procure to Pay — `/api/purchase-orders, purchase-receipts, purchase-invoices`
 ```

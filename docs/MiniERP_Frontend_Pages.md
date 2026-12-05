@@ -84,14 +84,15 @@ Menu chỉ hiện nhóm có ít nhất một trang user được xem. Nhóm rỗ
   - Khối tồn kho thấp (mọi role — tồn kho ai cũng xem được).
   - Phím tắt "Tạo mới" theo quyền.
 - **API hiện có:** list các chứng từ `?docstatus=0&page_size=1` (lấy `total`), `?status=…&page_size=1`; `GET /accounts/receivable|payable` (`total`); `GET /notifications` (`unread_count`).
-- **Thiếu API:** tồn thấp (`below_min_qty`), `GET /reports/dashboard` (gộp 1 lần gọi). Trước khi có: ẩn khối tồn thấp, chấp nhận gọi nhiều API song song.
+  - Tồn thấp: `GET /stock/balance?below_min=true&page_size=5` (`total` + 5 dòng).
+- **Chưa có (tuỳ chọn):** `GET /reports/dashboard` gộp 1 lần gọi — trước khi có, gọi các API trên song song.
 
 #### P03 — Thông báo `/notifications`
 - **Quyền:** tất cả (chỉ thấy thông báo của mình).
 - **Nội dung:** tab Chưa đọc / Tất cả, lọc `kind` (Tồn thấp, Hoá đơn quá hạn, Lệch dữ liệu), nút "Đánh dấu đã đọc hết"; bấm 1 dòng → đánh dấu đọc + điều hướng:
   - `ref_doctype = Sales Invoice | Purchase Invoice` → trang hoá đơn `ref_id`.
   - `Integrity` → `/admin/integrity`.
-  - `Bin` (tồn thấp) → `/stock/balance` (lọc dưới mức tối thiểu khi API có).
+  - `Bin` (tồn thấp) → `/stock/balance?bin_id=<ref_id>` (đúng dòng item × kho).
 - **API:** `GET /notifications` (`is_read`, `kind`, phân trang), `POST /notifications/:id/read`, `POST /notifications/read-all`.
 - **Dropdown ở chuông** (trong layout): 5 thông báo mới nhất + link "Xem tất cả".
 
@@ -175,7 +176,7 @@ Mọi trang chứng từ có 3 màn: **danh sách** `/<doc>`, **tạo** `/<doc>/
   - Trả vượt số còn nợ (kể cả 2 phiếu cùng lúc) → 400 khi submit.
   - Hoá đơn chưa submit/đã huỷ → 400.
   - Cancel phiếu → hoá đơn được cộng lại nợ (refetch hoá đơn).
-- **Thiếu API (nhỏ):** lọc hoá đơn "còn nợ" một lần (`outstanding=true` hoặc `status` nhiều giá trị). Trước khi có: gọi 3 lần Unpaid / Partly Paid / Overdue rồi gộp.
+- **Chọn hoá đơn còn nợ:** `GET /sales-invoices|purchase-invoices?outstanding=true&q=…`.
 
 #### P12 — Công nợ phải thu `/accounts/receivable`
 - **Quyền:** A, B.
@@ -191,7 +192,7 @@ Mọi trang chứng từ có 3 màn: **danh sách** `/<doc>`, **tạo** `/<doc>/
 #### P14 — Tồn kho `/stock/balance`
 - **Quyền:** tất cả.
 - **Nội dung:** item, kho, tồn thực tế, giá vốn bình quân, giá trị tồn, cập nhật lúc. Lọc: `q` (mã/tên item), `item_id`, `warehouse_id`, `in_stock`. Tổng giá trị tồn của trang. Bấm dòng → Sổ kho lọc item + kho (chỉ A, K).
-- **Thiếu API:** `min_qty` / `below_min_qty` / lọc `below_min` để tô đỏ hàng dưới mức tối thiểu.
+- **Tồn thấp:** mỗi dòng có `min_qty`, `below_min_qty` → tô đỏ; bộ lọc "Dưới mức tối thiểu" = `below_min=true`; mở từ thông báo = `bin_id`.
 
 #### P15 — Sổ kho `/stock/ledger`
 - **Quyền:** A, K.
@@ -295,18 +296,19 @@ User nhiều role = hợp các cột. Ma trận này phải trùng `auth/permiss
 
 ---
 
-## 6. API còn thiếu & trang bị ảnh hưởng
+## 6. API phục vụ FE (đã có) & còn lại
 
-| API | Trang | Không có thì |
-|---|---|---|
-| `GET /<doc>/:id/connections` + tên chứng từ nguồn trên dòng | P05–P11 (khối Liên kết) | Ẩn khối Liên kết; hoá đơn vẫn xem được phiếu thu/chi qua `reference_id` |
-| Lọc chứng từ theo chứng từ nguồn (`purchase_order_id`…) | P05, P08 (xem PR/DN của đơn) | Như trên |
-| `stock/balance`: `min_qty`, `below_min_qty`, `below_min=true` | P02, P03, P14 | Không tô đỏ / không có khối tồn thấp |
-| `from_date`/`to_date` trên danh sách chứng từ | P05–P11, P16 | Chỉ lọc ngày được ở báo cáo P17, P18, P15 |
-| `status` nhiều giá trị / `outstanding=true` | P11 (chọn hoá đơn), P12/P13 (drill-down), P02 | Gọi nhiều lần rồi gộp |
-| `GET /reports/dashboard` (tuỳ chọn) | P02 | Gọi nhiều API song song |
+| API | Dùng ở trang |
+|---|---|
+| `GET /<doc>/:id/connections` (PO, PR, PINV, SO, DN, SINV, PE) → `sources`, `targets`, `returns`, `payments`, đã lọc theo quyền | P05–P11 (khối Liên kết) |
+| Dòng PR / PINV / DN / SINV kèm `purchase_order_item.parent`, `purchase_receipt_item.parent`, `sales_order_item.parent`, `delivery_note_item.parent` (`{ id, name }`) | P06, P07, P09, P10 ("từ PO-0001" trên dòng) |
+| Danh sách chứng từ: `from_date`, `to_date`, `status` nhiều giá trị | P05–P11, P16 |
+| Lọc theo chứng từ nguồn: PR `purchase_order_id`; PINV `purchase_order_id`, `purchase_receipt_id`; DN `sales_order_id`; SINV `sales_order_id`, `delivery_note_id` | P05, P06, P08, P09 |
+| Hoá đơn `outstanding=true` | P02, P11 (chọn hoá đơn), P12/P13 (drill-down) |
+| `stock/balance`: `min_qty`, `below_min_qty`, lọc `below_min=true`, `bin_id` | P02, P03, P14 |
+| **Còn lại (tuỳ chọn):** `GET /reports/dashboard` | P02 — chưa có thì gọi song song |
 
-Theo dõi trong [todo/todo.md](todo/todo.md) mục "API cho FE".
+Chi tiết tham số: Swagger `/api/docs`.
 
 ---
 

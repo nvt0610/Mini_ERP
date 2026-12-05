@@ -1,3 +1,4 @@
+import { docWhere } from '../../../common/dto/doc-list-query.dto';
 import {
   BadRequestException,
   ConflictException,
@@ -19,7 +20,7 @@ import {
   sumBy,
 } from '../../../common/document/masters';
 import { grandTotal, lineAmount } from '../../../common/document/status';
-import { contains, pageArgs } from '../../../common/dto/list-query.dto';
+import { pageArgs } from '../../../common/dto/list-query.dto';
 import { Paginated } from '../../../common/dto/pagination-query.dto';
 import {
   PurchaseOrderStatus,
@@ -32,7 +33,7 @@ import { STOCK_CHECK_LOW } from '../../notification/stock-alert.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SleInput, StockLedgerService } from '../../stock/stock-ledger.service';
 import {
-  BuyingListQueryDto,
+  PurchaseReceiptListQueryDto,
   MakeReturnDto,
   PurchaseReceiptDto,
 } from '../buying.dto';
@@ -61,12 +62,21 @@ export class PurchaseReceiptService {
     private readonly jobs: JobsService,
   ) {}
 
-  async list(q: BuyingListQueryDto): Promise<Paginated<PurchaseReceiptRow>> {
+  async list(
+    q: PurchaseReceiptListQueryDto,
+  ): Promise<Paginated<PurchaseReceiptRow>> {
     const where: Prisma.PurchaseReceiptWhereInput = {
-      ...(q.q ? { name: contains(q.q) } : {}),
+      ...docWhere(q),
       ...(q.supplier_id ? { supplier_id: q.supplier_id } : {}),
-      ...(q.docstatus !== undefined ? { docstatus: q.docstatus } : {}),
-      ...(q.status ? { status: q.status } : {}),
+      ...(q.purchase_order_id
+        ? {
+            items: {
+              some: {
+                purchase_order_item: { parent_id: q.purchase_order_id },
+              },
+            },
+          }
+        : {}),
       ...(q.is_return !== undefined ? { is_return: q.is_return } : {}),
     };
     const [data, total] = await Promise.all([

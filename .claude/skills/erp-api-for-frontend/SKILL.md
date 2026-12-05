@@ -5,6 +5,8 @@ description: Quy tắc khi thêm/sửa API backend Mini ERP để frontend dùng
 
 # API cho Frontend (Mini ERP)
 
+> **Hiện trạng:** mục 2–4 đã làm — `src/common/dto/doc-list-query.dto.ts` (`DocListQueryDto`, `StatusFilter`, `BoolFilter`, `docWhere`, `postingDateWhere`), `src/common/document/connections.{service,view}.ts`, `stock-report.controller.ts`; e2e `test/frontend-api.e2e-spec.ts`. Mục 5 (dashboard) chưa làm. Thêm loại chứng từ mới → dùng lại các helper này.
+
 > Quy ước code backend ở `nest-module-conventions`; nghiệp vụ ở `erp-document-lifecycle`, `stock-ledger`. FE sinh type từ `/api/docs-json` (`erp-frontend-conventions` mục 3) — **Swagger là hợp đồng**.
 
 ## 1. Hợp đồng OpenAPI

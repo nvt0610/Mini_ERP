@@ -96,10 +96,9 @@ Luồng luôn đi qua kho: không có PO → PINV hay SO → SINV trực tiếp.
 
 ## 6. Khối "Liên kết"
 
-Trên trang chi tiết, dưới bảng dòng: chứng từ nguồn và chứng từ sau (số + status, bấm để mở). Hiện tại:
-- Hoá đơn → phiếu thu/chi: có (`payment-entries?reference_id=`).
-- PR/DN phiếu trả → phiếu gốc: có (`return_against_doc`).
-- PO/SO → PR/DN/hoá đơn và dòng → số chứng từ nguồn: **chưa có API** — chờ mục trong `docs/todo/todo.md` (skill `erp-api-for-frontend`). Trước khi có, ẩn khối này thay vì gọi nhiều API để đoán.
+Trên trang chi tiết, dưới bảng dòng: `GET /<doc>/:id/connections` → 4 nhóm `sources` (chứng từ nguồn), `targets` (chứng từ sau), `returns` (phiếu trả), `payments` (phiếu thu/chi). Mỗi mục `{ doctype, id, name, docstatus, status, is_return?, payment_type? }` → hiện số + `StatusBadge`, bấm mở theo `doctype`. Backend đã lọc theo quyền (STOCK không thấy hoá đơn) — FE không lọc lại. Invalidate cùng lúc với detail sau submit/cancel.
+
+Trên dòng hàng: `purchase_order_item.parent.name`, `purchase_receipt_item.parent.name`, `sales_order_item.parent.name`, `delivery_note_item.parent.name` → hiện "từ PO-0001" (link).
 
 ## 7. Kiểm tra trước khi xong một màn chứng từ
 

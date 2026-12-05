@@ -1,3 +1,4 @@
+import { docWhere } from '../../../common/dto/doc-list-query.dto';
 import {
   BadRequestException,
   ConflictException,
@@ -17,12 +18,12 @@ import {
   loadMasters,
 } from '../../../common/document/masters';
 import { grandTotal, lineAmount } from '../../../common/document/status';
-import { contains, pageArgs } from '../../../common/dto/list-query.dto';
+import { pageArgs } from '../../../common/dto/list-query.dto';
 import { Paginated } from '../../../common/dto/pagination-query.dto';
 import { SalesOrderStatus } from '../../../common/erp-enums';
 import { businessToday } from '../../../common/time';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { SellingListQueryDto, SalesOrderDto } from '../selling.dto';
+import { SalesOrderListQueryDto, SalesOrderDto } from '../selling.dto';
 import {
   soInclude,
   SalesOrderRow,
@@ -39,12 +40,10 @@ const LABEL = 'Sales Order';
 export class SalesOrderService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(q: SellingListQueryDto): Promise<Paginated<SalesOrderRow>> {
+  async list(q: SalesOrderListQueryDto): Promise<Paginated<SalesOrderRow>> {
     const where: Prisma.SalesOrderWhereInput = {
-      ...(q.q ? { name: contains(q.q) } : {}),
+      ...docWhere(q),
       ...(q.customer_id ? { customer_id: q.customer_id } : {}),
-      ...(q.docstatus !== undefined ? { docstatus: q.docstatus } : {}),
-      ...(q.status ? { status: q.status } : {}),
     };
     const [data, total] = await Promise.all([
       this.prisma.salesOrder.findMany({

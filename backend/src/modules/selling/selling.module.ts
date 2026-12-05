@@ -1,3 +1,4 @@
+import { DocumentConnectionsService } from '../../common/document/connections.service';
 import { Module } from '@nestjs/common';
 import { StockModule } from '../stock/stock.module';
 import {
@@ -17,6 +18,11 @@ import { DeliveryNoteService } from './delivery-note/delivery-note.service';
     DeliveryNoteController,
     SalesInvoiceController,
   ],
-  providers: [SalesOrderService, DeliveryNoteService, SalesInvoiceService],
+  providers: [
+    SalesOrderService,
+    DeliveryNoteService,
+    SalesInvoiceService,
+    DocumentConnectionsService,
+  ],
 })
 export class SellingModule {}
