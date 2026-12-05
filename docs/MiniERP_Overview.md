@@ -1,7 +1,7 @@
 # Mini ERP – Kho & Bán hàng
 
 > Tài liệu chính của dự án: ý tưởng, phạm vi, nghiệp vụ, cách cài đặt, quyết định. Đi kèm:
-> [MiniERP_Schema.md](MiniERP_Schema.md) (DB) · [MiniERP_Roles.md](MiniERP_Roles.md) (phân quyền) · [todo/todo.md](todo/todo.md) (việc còn lại).
+> [MiniERP_Schema.md](MiniERP_Schema.md) (DB) · [MiniERP_Roles.md](MiniERP_Roles.md) (phân quyền) · [todo/todo.md](todo/todo.md) (việc còn lại) · [MiniERP_Progress.md](MiniERP_Progress.md) (tiến độ).
 > Tên DocType / field / status giữ theo ERPNext: https://docs.frappe.io/erpnext
 
 ## 1. Ý tưởng & mục tiêu

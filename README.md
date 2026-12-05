@@ -87,12 +87,13 @@ backend/
                      jobs (BullMQ), validation, swagger helpers, ngày nghiệp vụ
   src/modules/       auth · master · stock · buying · selling · payment · notification
   test/              e2e theo module
-docs/                tổng quan & quyết định, schema DB, phân quyền
+docs/                tổng quan & quyết định, schema DB, phân quyền, tiến độ
 .claude/skills/      quy ước dự án, nghiệp vụ chứng từ, sổ kho, bài học đã gặp
 ```
 
 ## Tài liệu thiết kế
 
+- [MiniERP_Progress.md](docs/MiniERP_Progress.md) — tiến độ: đã xong gì, còn gì, mục tiêu cuối
 - [MiniERP_Overview.md](docs/MiniERP_Overview.md) — tài liệu chính: ý tưởng, phạm vi, nghiệp vụ từng module, vận hành, quyết định đã chốt
 - [MiniERP_Schema.md](docs/MiniERP_Schema.md) — ERD, ràng buộc, ghi chú thiết kế
 - [docs/todo/todo.md](docs/todo/todo.md) — việc còn lại

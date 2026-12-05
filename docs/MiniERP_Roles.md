@@ -77,6 +77,7 @@ STOCK xem được PO/PR/SO/DN để đối chiếu hàng vào/ra kho. Cần th�
 | `STOCK_LOW` (tồn < `min_qty`) | STOCK, ADMIN |
 | `INVOICE_OVERDUE` – Sales Invoice | SALES, ADMIN |
 | `INVOICE_OVERDUE` – Purchase Invoice | PURCHASE, ADMIN |
+| `DATA_INTEGRITY` (job kiểm tra toàn vẹn 01:00 phát hiện lệch) | ADMIN |
 
 User nhiều role nhận 1 notification, không nhận trùng.
 
